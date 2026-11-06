@@ -50,6 +50,9 @@ backend = [
 frontend = [
     "mlte[web]",
 ]
+mcp = [
+    "fastmcp >= 4.0.0",
+]
 gpu = ["nvidia-ml-py >= 13.580.82"]
 
 [project.urls]
