@@ -30,7 +30,6 @@ class DBUser(DBBase):
     hashed_password: Mapped[str]
     disabled: Mapped[bool] = mapped_column(default=False)
 
-    # role_type_id: Mapped[int | None] = mapped_column(ForeignKey("role_type.id"))
     role_type: Mapped[RoleType] = mapped_column(
         sqlalchemy.Enum(
             RoleType, values_callable=lambda t: [str(item.value) for item in t]
