@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, select
 import sqlalchemy
-from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+from sqlalchemy import ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from mlte.evidence.model import EvidenceType
 from mlte.store.artifact.underlying.rdbs.main_metadata import DBArtifact, DBBase
@@ -31,7 +31,12 @@ class DBEvidence(DBBase):
         ForeignKey(DBArtifact.get_id_column())
     )
     evidence_class: Mapped[str]
-    evidence_type: Mapped[EvidenceType] = mapped_column(sqlalchemy.Enum(EvidenceType, values_callable=lambda t: [ str(item.value) for item in t ]))
+    evidence_type: Mapped[EvidenceType] = mapped_column(
+        sqlalchemy.Enum(
+            EvidenceType,
+            values_callable=lambda t: [str(item.value) for item in t],
+        )
+    )
     data_json: Mapped[str]
 
     artifact: Mapped[DBArtifact] = relationship(

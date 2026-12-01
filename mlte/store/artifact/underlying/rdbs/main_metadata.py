@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, ForeignKey, UniqueConstraint, select
 import sqlalchemy
+from sqlalchemy import BigInteger, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
-    Session,
     mapped_column,
     relationship,
 )
@@ -89,6 +88,7 @@ class DBVersion(DBBase):
 # General Artifact Elements
 # -------------------------------------------------------------------------
 
+
 class DBArtifact(DBBase):
     __tablename__ = "artifact"
 
@@ -105,7 +105,12 @@ class DBArtifact(DBBase):
         ForeignKey(DBModel.get_id_column())
     )
 
-    type: Mapped[ArtifactType] = mapped_column(sqlalchemy.Enum(ArtifactType, values_callable=lambda t: [ str(item.value) for item in t ]))
+    type: Mapped[ArtifactType] = mapped_column(
+        sqlalchemy.Enum(
+            ArtifactType,
+            values_callable=lambda t: [str(item.value) for item in t],
+        )
+    )
     version: Mapped[DBVersion | None] = relationship()
     model: Mapped[DBModel | None] = relationship()
 

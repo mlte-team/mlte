@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 import mlte.store.error as errors
 from mlte.artifact.model import ArtifactModel
-from mlte.artifact.type import ArtifactType
 from mlte.context.model import Model, Version
 from mlte.store.artifact.underlying.rdbs import main_factory
 from mlte.store.artifact.underlying.rdbs.main_metadata import (

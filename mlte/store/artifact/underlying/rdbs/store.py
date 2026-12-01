@@ -5,7 +5,7 @@ from __future__ import annotations
 import typing
 from typing import Any
 
-from sqlalchemy import Engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import DeclarativeBase, Session
 
 import mlte.store.error as errors

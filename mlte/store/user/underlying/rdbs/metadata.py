@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from sqlalchemy import ForeignKey, UniqueConstraint, select
 import sqlalchemy
+from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
-    Session,
     mapped_column,
     relationship,
 )
@@ -32,7 +31,11 @@ class DBUser(DBBase):
     disabled: Mapped[bool] = mapped_column(default=False)
 
     # role_type_id: Mapped[int | None] = mapped_column(ForeignKey("role_type.id"))
-    role_type: Mapped[RoleType] = mapped_column(sqlalchemy.Enum(RoleType, values_callable=lambda t: [ str(item.value) for item in t ]))
+    role_type: Mapped[RoleType] = mapped_column(
+        sqlalchemy.Enum(
+            RoleType, values_callable=lambda t: [str(item.value) for item in t]
+        )
+    )
 
     groups: Mapped[list[DBGroup]] = relationship(
         "DBGroup", secondary="user_group", back_populates="users"
@@ -92,7 +95,12 @@ class DBPermission(DBBase):
     resource_type: Mapped[str]
     resource_id: Mapped[str | None]
 
-    method_type: Mapped[MethodType] = mapped_column(sqlalchemy.Enum(MethodType, values_callable=lambda t: [ str(item.value) for item in t ]))
+    method_type: Mapped[MethodType] = mapped_column(
+        sqlalchemy.Enum(
+            MethodType,
+            values_callable=lambda t: [str(item.value) for item in t],
+        )
+    )
 
     groups: Mapped[list[DBGroup]] = relationship(
         DBGroup,
@@ -103,4 +111,3 @@ class DBPermission(DBBase):
 
     def __repr__(self) -> str:
         return f"Permission(id={self.id!r}, resource_type={self.resource_type}, resource_id={self.resource_id!r}, method={self.method_type})"
-

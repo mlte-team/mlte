@@ -5,7 +5,7 @@ from __future__ import annotations
 import typing
 from typing import Any
 
-from sqlalchemy import Engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import DeclarativeBase, Session
 
 import mlte.store.error as errors
@@ -302,7 +302,7 @@ class RDBPermissionMapper(PermissionMapper):
                 permission_orm = DBPermission(
                     resource_type=new_permission.resource_type,
                     resource_id=new_permission.resource_id,
-                    method_type=new_permission.method
+                    method_type=new_permission.method,
                 )
                 session.add(permission_orm)
                 session.commit()
