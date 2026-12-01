@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, ForeignKey, UniqueConstraint, select
+import sqlalchemy
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -88,17 +89,6 @@ class DBVersion(DBBase):
 # General Artifact Elements
 # -------------------------------------------------------------------------
 
-
-class DBArtifactType(DBBase):
-    __tablename__ = "artifact_type"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str]
-
-    def __repr__(self) -> str:
-        return f"ArtifactType(id={self.id!r}, name={self.name!r})"
-
-
 class DBArtifact(DBBase):
     __tablename__ = "artifact"
 
@@ -108,9 +98,6 @@ class DBArtifact(DBBase):
     username: Mapped[str | None]
     level: Mapped[str]
 
-    type_id: Mapped[int] = mapped_column(
-        ForeignKey(DBArtifactType.get_id_column())
-    )
     version_id: Mapped[int | None] = mapped_column(
         ForeignKey(DBVersion.get_id_column())
     )
@@ -118,7 +105,7 @@ class DBArtifact(DBBase):
         ForeignKey(DBModel.get_id_column())
     )
 
-    type: Mapped[DBArtifactType] = relationship()
+    type: Mapped[ArtifactType] = mapped_column(sqlalchemy.Enum(ArtifactType, values_callable=lambda t: [ str(item.value) for item in t ]))
     version: Mapped[DBVersion | None] = relationship()
     model: Mapped[DBModel | None] = relationship()
 
@@ -140,18 +127,3 @@ class DBArtifact(DBBase):
 
     def __repr__(self) -> str:
         return f"Artifact(id={self.id!r}, identifier={self.identifier!r}, timestamp={self.timestamp!r}, type={self.type!r})"
-
-
-# -------------------------------------------------------------------------
-# Pre-filled table functions.
-# -------------------------------------------------------------------------
-
-
-def init_artifact_types(session: Session):
-    """Initializes the table with the configured artifact types."""
-    if session.scalars(select(DBArtifactType)).first() is None:
-        types = [e.value for e in ArtifactType]
-        for type in types:
-            type_obj = DBArtifactType(name=type)
-            session.add(type_obj)
-        session.commit()

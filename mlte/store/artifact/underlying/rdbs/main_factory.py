@@ -47,10 +47,7 @@ def create_artifact_orm(
     Converts an internal model to its corresponding DB object for artifacts.
     Can edit an existing ORM if provided.
     """
-    # Get type and version info from DB.
-    artifact_type_orm = DBReader.get_artifact_type(
-        artifact.header.type, session
-    )
+    # Get version info from DB.
     if level == ArtifactLevel.VERSION:
         _, version_orm = DBReader.get_version(model_id, version_id, session)
         version_orm_id = version_orm.id
@@ -64,7 +61,7 @@ def create_artifact_orm(
     if not artifact_orm:
         artifact_orm = DBArtifact(
             identifier=artifact.header.identifier,
-            type=artifact_type_orm,
+            type=artifact.header.type,
             timestamp=artifact.header.timestamp,
             username=artifact.header.creator,
             level=artifact.header.level,
@@ -73,7 +70,7 @@ def create_artifact_orm(
         )
     else:
         # If we are using existing orm, update it.
-        artifact_orm.type = artifact_type_orm
+        artifact_orm.type = artifact.header.type
         artifact_orm.timestamp = artifact.header.timestamp
         artifact_orm.username = artifact.header.creator
         artifact_orm.level = artifact.header.level
@@ -126,7 +123,7 @@ def create_artifact_model(artifact_orm: DBArtifact) -> ArtifactModel:
     """
     artifact_header = ArtifactHeaderModel(
         identifier=artifact_orm.identifier,
-        type=ArtifactType(artifact_orm.type.name),
+        type=ArtifactType(artifact_orm.type),
         level=ArtifactLevel(artifact_orm.level),
         timestamp=artifact_orm.timestamp,
         creator=artifact_orm.username,
