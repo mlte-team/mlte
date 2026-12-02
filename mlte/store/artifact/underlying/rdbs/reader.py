@@ -7,12 +7,10 @@ from sqlalchemy.orm import Session
 
 import mlte.store.error as errors
 from mlte.artifact.model import ArtifactModel
-from mlte.artifact.type import ArtifactType
 from mlte.context.model import Model, Version
 from mlte.store.artifact.underlying.rdbs import main_factory
 from mlte.store.artifact.underlying.rdbs.main_metadata import (
     DBArtifact,
-    DBArtifactType,
     DBModel,
     DBVersion,
 )
@@ -64,19 +62,6 @@ class DBReader:
             )
         else:
             return (Version(identifier=version_orm.name)), version_orm
-
-    @staticmethod
-    def get_artifact_type(
-        type: ArtifactType, session: Session
-    ) -> DBArtifactType:
-        """Gets the artifact type DB object corresponding to the given internal type."""
-        artifact_type_orm = session.scalar(
-            select(DBArtifactType).where(DBArtifactType.name == type)
-        )
-
-        if artifact_type_orm is None:
-            raise Exception(f"Unknown artifact type requested: {type}")
-        return artifact_type_orm
 
     @staticmethod
     def _get_model_level_artifacts_stmt(

@@ -12,16 +12,6 @@ class DBBase(DeclarativeBase):
     pass
 
 
-class DBCatalogEntryType(DBBase):
-    __tablename__ = "catalog_entry_type"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str]
-
-    def __repr__(self) -> str:
-        return f"CatalgoEntryType(id={self.id!r}, name={self.name!r})"
-
-
 class DBCatalogEntryHeader(DBBase):
     __tablename__ = "catalog_entry_header"
 

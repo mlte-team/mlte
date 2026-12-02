@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlalchemy
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -18,7 +19,12 @@ class DBCustomListEntry(DBBase):
     __tablename__ = "custom_list_entry"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    list_name: Mapped[CustomListName]
+    list_name: Mapped[CustomListName] = mapped_column(
+        sqlalchemy.Enum(
+            CustomListName,
+            values_callable=lambda t: [str(item.value) for item in t],
+        )
+    )
     name: Mapped[str]
     description: Mapped[str]
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import typing
 from typing import Any
 
-from sqlalchemy import Engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import DeclarativeBase, Session
 
 import mlte.store.error as errors
@@ -24,7 +24,6 @@ from mlte.store.artifact.underlying.rdbs.main_metadata import (
     DBBase,
     DBModel,
     DBVersion,
-    init_artifact_types,
 )
 from mlte.store.artifact.underlying.rdbs.reader import DBReader
 from mlte.store.common.rdbs_storage import RDBStorage
@@ -44,7 +43,6 @@ class RelationalDBArtifactStore(ArtifactStore):
         self.storage = RDBStorage(
             uri,
             base_class=typing.cast(DeclarativeBase, DBBase),
-            init_tables_func=init_artifact_store_tables,
             **kwargs,
         )
         """The relational DB storage."""
@@ -57,12 +55,6 @@ class RelationalDBArtifactStore(ArtifactStore):
         return RelationalDBArtifactStoreSession(
             storage=self.storage, validators=self.validators
         )
-
-
-def init_artifact_store_tables(engine: Engine):
-    """Pre-populate tables."""
-    with Session(engine) as session:
-        init_artifact_types(session)
 
 
 # -----------------------------------------------------------------------------

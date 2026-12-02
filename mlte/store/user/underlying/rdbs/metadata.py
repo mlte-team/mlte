@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from sqlalchemy import ForeignKey, UniqueConstraint, select
+import sqlalchemy
+from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
-    Session,
     mapped_column,
     relationship,
 )
@@ -30,8 +30,11 @@ class DBUser(DBBase):
     hashed_password: Mapped[str]
     disabled: Mapped[bool] = mapped_column(default=False)
 
-    role_type_id: Mapped[int | None] = mapped_column(ForeignKey("role_type.id"))
-    role_type: Mapped[DBRoleType] = relationship("DBRoleType")
+    role_type: Mapped[RoleType] = mapped_column(
+        sqlalchemy.Enum(
+            RoleType, values_callable=lambda t: [str(item.value) for item in t]
+        )
+    )
 
     groups: Mapped[list[DBGroup]] = relationship(
         "DBGroup", secondary="user_group", back_populates="users"
@@ -91,9 +94,12 @@ class DBPermission(DBBase):
     resource_type: Mapped[str]
     resource_id: Mapped[str | None]
 
-    # TODO get ID?
-    method_type_id: Mapped[int] = mapped_column(ForeignKey("method_type.id"))
-    method_type: Mapped[DBMethodType] = relationship()
+    method_type: Mapped[MethodType] = mapped_column(
+        sqlalchemy.Enum(
+            MethodType,
+            values_callable=lambda t: [str(item.value) for item in t],
+        )
+    )
 
     groups: Mapped[list[DBGroup]] = relationship(
         DBGroup,
@@ -104,48 +110,3 @@ class DBPermission(DBBase):
 
     def __repr__(self) -> str:
         return f"Permission(id={self.id!r}, resource_type={self.resource_type}, resource_id={self.resource_id!r}, method={self.method_type})"
-
-
-class DBRoleType(DBBase):
-    __tablename__ = "role_type"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str]
-
-    def __repr__(self) -> str:
-        return f"RoleType(id={self.id!r}, name={self.name!r})"
-
-
-class DBMethodType(DBBase):
-    __tablename__ = "method_type"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str]
-
-    def __repr__(self) -> str:
-        return f"MethodType(id={self.id!r}, name={self.name!r})"
-
-
-# -------------------------------------------------------------------------
-# Pre-filled table functions.
-# -------------------------------------------------------------------------
-
-
-def init_role_types(session: Session):
-    """Initializes the table with the configured role types."""
-    if session.scalars(select(DBRoleType)).first() is None:
-        types = [e.value for e in RoleType]
-        for type in types:
-            type_obj = DBRoleType(name=type)
-            session.add(type_obj)
-        session.commit()
-
-
-def init_method_types(session: Session):
-    """Initializes the table with the configured method types."""
-    if session.scalars(select(DBMethodType)).first() is None:
-        types = [e.value for e in MethodType]
-        for type in types:
-            type_obj = DBMethodType(name=type)
-            session.add(type_obj)
-        session.commit()

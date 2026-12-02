@@ -5,7 +5,7 @@ from __future__ import annotations
 import typing
 from typing import Any
 
-from sqlalchemy import Engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import DeclarativeBase, Session
 
 import mlte.store.error as errors
@@ -21,8 +21,6 @@ from mlte.store.user.underlying.rdbs.metadata import (
     DBGroup,
     DBPermission,
     DBUser,
-    init_method_types,
-    init_role_types,
 )
 from mlte.store.user.underlying.rdbs.reader import DBReader
 from mlte.user.model import (
@@ -51,7 +49,6 @@ class RelationalDBUserStore(UserStore):
         self.storage = RDBStorage(
             uri,
             base_class=typing.cast(DeclarativeBase, DBBase),
-            init_tables_func=init_user_tables,
             **kwargs,
         )
         """The relational DB storage."""
@@ -65,13 +62,6 @@ class RelationalDBUserStore(UserStore):
         :return: The session handle
         """
         return RelationalDBUserStoreSession(storage=self.storage)
-
-
-def init_user_tables(engine: Engine):
-    """Pre-populate tables."""
-    with Session(engine) as session:
-        init_role_types(session)
-        init_method_types(session)
 
 
 # -----------------------------------------------------------------------------
@@ -200,7 +190,7 @@ class RDBUserMapper(UserMapper):
         user_orm.full_name = user.full_name
         user_orm.disabled = user.disabled
         user_orm.hashed_password = user.hashed_password
-        user_orm.role_type = DBReader.get_role_type(user.role, session)
+        user_orm.role_type = user.role
         user_orm.groups = [
             DBReader.get_group(group_model.name, session)[1]
             for group_model in user.groups
@@ -312,9 +302,7 @@ class RDBPermissionMapper(PermissionMapper):
                 permission_orm = DBPermission(
                     resource_type=new_permission.resource_type,
                     resource_id=new_permission.resource_id,
-                    method_type=DBReader.get_method_type(
-                        new_permission.method, session
-                    ),
+                    method_type=new_permission.method,
                 )
                 session.add(permission_orm)
                 session.commit()

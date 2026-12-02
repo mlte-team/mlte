@@ -8,9 +8,7 @@ from sqlalchemy.orm import Session
 import mlte.store.error as errors
 from mlte.store.user.underlying.rdbs.metadata import (
     DBGroup,
-    DBMethodType,
     DBPermission,
-    DBRoleType,
     DBUser,
 )
 from mlte.user.model import (
@@ -45,7 +43,7 @@ class DBReader:
                     full_name=user_orm.full_name,
                     disabled=user_orm.disabled,
                     hashed_password=user_orm.hashed_password,
-                    role=RoleType(user_orm.role_type.name),
+                    role=RoleType(user_orm.role_type),
                     groups=[
                         DBReader._build_group(group_orm, session)
                         for group_orm in user_orm.groups
@@ -94,8 +92,7 @@ class DBReader:
             select(DBPermission)
             .where(DBPermission.resource_id == permission.resource_id)
             .where(DBPermission.resource_type == permission.resource_type)
-            .where(DBPermission.method_type_id == DBMethodType.id)
-            .where(DBMethodType.name == permission.method.value)
+            .where(DBPermission.method_type == permission.method)
         )
 
         if permissions_orm is None:
@@ -118,30 +115,8 @@ class DBReader:
             permission = Permission(
                 resource_type=ResourceType(permission_orm.resource_type),
                 resource_id=permission_orm.resource_id,
-                method=MethodType(permission_orm.method_type.name),
+                method=MethodType(permission_orm.method_type),
             )
             permissions.append(permission)
 
         return permissions, permissions_orm
-
-    @staticmethod
-    def get_role_type(type: RoleType, session: Session) -> DBRoleType:
-        """Gets the role type DB object corresponding to the given internal type."""
-        type_orm = session.scalar(
-            select(DBRoleType).where(DBRoleType.name == type)
-        )
-
-        if type_orm is None:
-            raise Exception(f"Unknown role type requested: {type}")
-        return type_orm
-
-    @staticmethod
-    def get_method_type(type: MethodType, session: Session) -> DBMethodType:
-        """Gets the method type DB object corresponding to the given internal type."""
-        type_orm = session.scalar(
-            select(DBMethodType).where(DBMethodType.name == type)
-        )
-
-        if type_orm is None:
-            raise Exception(f"Unknown method type requested: {type}")
-        return type_orm
