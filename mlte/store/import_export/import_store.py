@@ -13,10 +13,12 @@ from mlte.store.catalog.store_session import ManagedCatalogSession
 from mlte.store.custom_list.store import CustomListStore
 from mlte.store.custom_list.store_session import ManagedCustomListSession
 from mlte.store.import_export.constants import (
+    CARDS_KEY,
     CATALOG_KEY,
     CUSTOM_LISTS_KEY,
     MODELS_KEY,
     USERS_KEY,
+    VERSIONS_KEY,
 )
 from mlte.store.user.store import UserStore
 from mlte.store.user.store_session import ManagedUserSession
@@ -159,45 +161,40 @@ def _import_artifacts(
     ) as artifact_store_session:
         model_id_list = artifact_store_session.model_mapper.list_all()
 
-        for model_id in artifact_data.keys():
+        artifact_mapper = artifact_store_session.artifact_mapper
+        version_mapper = artifact_store_session.version_mapper
+
+        for model_id, model_data in artifact_data.items():
             if model_id not in model_id_list:
                 artifact_store_session.model_mapper.create(
                     Model(identifier=model_id)
                 )
 
-            version_id_list = artifact_store_session.version_mapper.list_all(
-                model_id
-            )
-            for version_id in artifact_data[model_id].keys():
-                if version_id not in version_id_list:
-                    artifact_store_session.version_mapper.create(
+            existing_versions = set(version_mapper.list_all(model_id))
+
+            for version_id, artifacts in model_data[VERSIONS_KEY].items():
+                if version_id not in existing_versions:
+                    version_mapper.create(
                         Version(identifier=version_id), model_id
                     )
+                    existing_versions.add(version_id)
 
-                artifact_id_list = (
-                    artifact_store_session.artifact_mapper.list_all(
-                        (model_id, version_id)
-                    )
-                )
-                for artifact_id in artifact_data[model_id][version_id].keys():
-                    if artifact_id not in artifact_id_list:
-                        artifact_store_session.artifact_mapper.create(
-                            ArtifactModel(
-                                **artifact_data[model_id][version_id][
-                                    artifact_id
-                                ]
-                            ),
-                            (model_id, version_id),
-                        )
-                    if artifact_id in artifact_id_list and force:
-                        artifact_store_session.artifact_mapper.edit(
-                            ArtifactModel(
-                                **artifact_data[model_id][version_id][
-                                    artifact_id
-                                ]
-                            ),
-                            (model_id, version_id),
-                        )
+                scope = (model_id, version_id)
+                existing_artifact_ids = set(artifact_mapper.list_all(scope))
+
+                for artifact_id, artifact in artifacts.items():
+                    if artifact_id not in existing_artifact_ids:
+                        artifact_mapper.create(ArtifactModel(**artifact), scope)
+                    elif force:
+                        artifact_mapper.edit(ArtifactModel(**artifact), scope)
+
+            for card_id, card in model_data[CARDS_KEY].items():
+                version_id = list(model_data[VERSIONS_KEY].keys())[0]
+                scope = (model_id, version_id)
+                if card_id not in artifact_mapper.list_all(scope):
+                    artifact_mapper.create(ArtifactModel(**card), scope)
+                elif force:
+                    artifact_mapper.edit(ArtifactModel(**card), scope)
 
 
 def _import_custom_lists(

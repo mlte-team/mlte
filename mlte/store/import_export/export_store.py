@@ -14,12 +14,14 @@ from mlte.store.catalog.store_session import ManagedCatalogSession
 from mlte.store.custom_list.store import CustomListStore
 from mlte.store.custom_list.store_session import ManagedCustomListSession
 from mlte.store.import_export.constants import (
+    CARDS_KEY,
     CATALOG_KEY,
     CUSTOM_LISTS_KEY,
     EXPORT_JSON_FILE,
     EXPORT_ZIP_FILE,
     MODELS_KEY,
     USERS_KEY,
+    VERSIONS_KEY,
 )
 from mlte.store.user.store import UserStore
 from mlte.store.user.store_session import ManagedUserSession
@@ -210,24 +212,30 @@ def _export_artifacts(
     """Return dict of artifacts specified in export_spec."""
     output_dict: dict[str, Any] = {}
 
-    # TODO: When getting multiple versions, this exports the card under each version. Will have to be handled
     with ManagedArtifactSession(
         artifact_store.session()
     ) as artifact_store_session:
         for model_id in export_spec.models:
             output_dict[model_id] = {}
             for version_id in export_spec.models[model_id]:
-                output_dict[model_id][version_id] = {}
+                output_dict[model_id][VERSIONS_KEY] = {}
+                output_dict[model_id][VERSIONS_KEY][version_id] = {}
+                output_dict[model_id][CARDS_KEY] = {}
                 for (
                     artifact_id
                 ) in artifact_store_session.artifact_mapper.list_all(
                     (model_id, version_id)
                 ):
-                    output_dict[model_id][version_id][artifact_id] = (
-                        artifact_store_session.artifact_mapper.read(
-                            artifact_id, (model_id, version_id)
-                        ).to_json()
-                    )
+                    artifact = artifact_store_session.artifact_mapper.read(
+                        artifact_id, (model_id, version_id)
+                    ).to_json()
+
+                    if artifact["header"]["type"] == "card":
+                        output_dict[model_id][CARDS_KEY][artifact_id] = artifact
+                    else:
+                        output_dict[model_id][VERSIONS_KEY][version_id][
+                            artifact_id
+                        ] = artifact
 
     return output_dict
 
