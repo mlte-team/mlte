@@ -36,16 +36,16 @@ ExportWildcard = Literal["*"]
 class ExportSpec:
     """Specification of MLTE store objects to be exported."""
 
-    models: dict[str, list[str]]
+    models: dict[str, set[str]]
     """Dict of models to be exported. Key is model ID, value is list of versions."""
 
-    custom_lists: list[CustomListName]
+    custom_lists: set[CustomListName]
     """List of custom lists to be exported."""
 
-    users: list[str]
+    users: set[str]
     """List of user IDs for users to be exported."""
 
-    catalogs: list[str]
+    catalogs: set[str]
     """List of catalogs to be exported."""
 
     def __init__(
@@ -195,81 +195,156 @@ def _export(
         CATALOG_KEY: {},
     }
 
-    # Read items to be exported
-    export_dict[MODELS_KEY] = _export_artifacts(export_spec, artifact_store)
+    cl_deps: dict[CustomListName, set[str]] = {}
+
+    # Read items to be exported and handle dependencies
+    artifact_export, artifact_cl_deps = _export_artifacts(export_spec.models, artifact_store)
+    export_dict[MODELS_KEY] = artifact_export
+    for list_name, names in artifact_cl_deps.items():
+        cl_deps.setdefault(list_name, set()).update(names)
+
+    catalog_export, catalog_cl_deps = _export_catalogs(export_spec.catalogs, catalog_stores)
+    export_dict[CATALOG_KEY] = catalog_export
+    for list_name, names in catalog_cl_deps.items():
+        cl_deps.setdefault(list_name, set()).update(names)
+
     export_dict[CUSTOM_LISTS_KEY] = _export_custom_lists(
-        export_spec, custom_list_store
+        export_spec.custom_lists, cl_deps, custom_list_store
     )
-    export_dict[USERS_KEY] = _export_users(export_spec, user_store)
-    export_dict[CATALOG_KEY] = _export_catalogs(export_spec, catalog_stores)
+    export_dict[USERS_KEY] = _export_users(export_spec.users, user_store)
 
     return export_dict
 
-
 def _export_artifacts(
-    export_spec: ExportSpec, artifact_store: ArtifactStore
-) -> dict[str, Any]:
-    """Return dict of artifacts specified in export_spec."""
-    output_dict: dict[str, Any] = {}
+    selected_models: dict[str, list[str]], artifact_store: ArtifactStore
+) -> tuple[dict[str, Any], dict[CustomListName, set[str]]]:
+    """Export selected artifacts and collect their custom-list references."""
+    output: dict[str, Any] = {}
+    cl_deps: dict[CustomListName, set[str]] = {}
 
-    with ManagedArtifactSession(
-        artifact_store.session()
-    ) as artifact_store_session:
-        for model_id in export_spec.models:
-            output_dict[model_id] = {}
-            for version_id in export_spec.models[model_id]:
-                output_dict[model_id][VERSIONS_KEY] = {}
-                output_dict[model_id][VERSIONS_KEY][version_id] = {}
-                output_dict[model_id][CARDS_KEY] = {}
-                for (
-                    artifact_id
-                ) in artifact_store_session.artifact_mapper.list_all(
-                    (model_id, version_id)
-                ):
-                    artifact = artifact_store_session.artifact_mapper.read(
-                        artifact_id, (model_id, version_id)
-                    ).to_json()
+    problem_types = CustomListName("problem_types")
+    data_classifications = CustomListName("classification")
+    quality_attributes = CustomListName("quality_attributes")
 
-                    if artifact["header"]["type"] == "card":
-                        output_dict[model_id][CARDS_KEY][artifact_id] = artifact
+    with ManagedArtifactSession(artifact_store.session()) as session:
+        for model_id, version_ids in selected_models.items():
+            versions: dict[str, dict[str, Any]] = {}
+            cards: dict[str, Any] = {}
+            output[model_id] = {VERSIONS_KEY: versions, CARDS_KEY: cards}
+
+            for version_id in version_ids:
+                scope = (model_id, version_id)
+                version_artifacts: dict[str, Any] = {}
+                versions[version_id] = version_artifacts
+
+                for artifact_id in session.artifact_mapper.list_all(scope):
+                    artifact = session.artifact_mapper.read(artifact_id, scope)
+
+                    if artifact.header.type == "card":
+                        cards[artifact_id] = artifact.to_json()
+
+                        _add_cl_dependency(cl_deps, problem_types, artifact.body.system.problem_type)
+
+                        for dataset in artifact.body.data:
+                            _add_cl_dependency(cl_deps, data_classifications, dataset.classification)
+
+                        for requirement in artifact.body.system_requirements:
+                            _add_cl_dependency(cl_deps, quality_attributes, requirement.quality)
                     else:
-                        output_dict[model_id][VERSIONS_KEY][version_id][
-                            artifact_id
-                        ] = artifact
+                        version_artifacts[artifact_id] = artifact.to_json()
 
-    return output_dict
+    return output, cl_deps
+
+
+def _export_catalogs(
+    selected_catalogs: list[str], catalog_stores: CatalogStoreGroup
+) -> tuple[dict[str, Any], dict[CustomListName, set[str]]]:
+    """Export selected catalogs and collect their custom-list dependencies."""
+    output_dict: dict[str, Any] = {}
+    cl_deps: dict[CustomListName, set[str]] = {}
+
+    tags_list = CustomListName("tags")
+    quality_attributes = CustomListName("quality_attributes")
+
+    for catalog_name in selected_catalogs:
+        with ManagedCatalogSession(
+            catalog_stores.catalogs[catalog_name].session()
+        ) as session:
+            entries = output_dict[catalog_name] = []
+
+            for entry in session.entry_mapper.list_details():
+                entries.append(entry.to_json())
+                _add_cl_dependency(cl_deps, tags_list, entry.tags)
+                _add_cl_dependency(
+                    cl_deps, quality_attributes, entry.quality_attribute
+                )
+
+    return output_dict, cl_deps
 
 
 def _export_custom_lists(
-    export_spec: ExportSpec, custom_list_store: CustomListStore
+    full_list_names: set[CustomListName],
+    required_entries: dict[CustomListName, set[str]],
+    custom_list_store: CustomListStore,
 ) -> dict[str, Any]:
-    """Return dict of custom lists specified in export_spec."""
-    output_dict: dict[str, Any] = {}
+    """Export full lists, required entries, and their parent categories."""
+    quality_attributes = CustomListName("quality_attributes")
+    qa_categories = CustomListName("qa_categories")
 
-    with ManagedCustomListSession(
-        custom_list_store.session()
-    ) as custom_list_store_session:
-        for custom_list_id in export_spec.custom_lists:
-            output_dict[custom_list_id] = []
-            for custom_list_entry in (
-                custom_list_store_session.custom_list_entry_mapper.list_details(
-                    custom_list_id
+    list_names = full_list_names | required_entries.keys()
+    list_names.discard(qa_categories)
+    ordered_names = [*sorted(list_names, key=str), qa_categories]
+
+    output: dict[str, Any] = {}
+    parent_names: set[str] = set()
+
+    with ManagedCustomListSession(custom_list_store.session()) as session:
+        for list_name in ordered_names:
+            export_full_list = list_name in full_list_names
+            required_names = required_entries.get(list_name)
+
+            if list_name == qa_categories and parent_names:
+                required_names = parent_names | (required_names or set())
+
+            if not export_full_list and required_names is None:
+                continue
+
+            entries = [
+                entry.to_json()
+                for entry in session.custom_list_entry_mapper.list_details(
+                    list_name
                 )
-            ):
-                output_dict[custom_list_id].append(custom_list_entry.to_json())
+            ]
 
-    return output_dict
+            if not export_full_list and required_names is not None:
+                entries = [
+                    entry for entry in entries if entry["name"] in required_names
+                ]
+                missing = required_names - {entry["name"] for entry in entries}
+                if missing:
+                    raise ValueError(
+                        f"Missing entries in custom list {list_name}: {sorted(missing)}"
+                    )
+
+            output[list_name] = entries
+
+            if list_name == quality_attributes:
+                parent_names = {
+                    entry["parent"] for entry in entries if entry.get("parent")
+                }
+
+    return output
 
 
 def _export_users(
-    export_spec: ExportSpec, user_store: UserStore
+    user_list: list[str], user_store: UserStore
 ) -> dict[str, Any]:
     """Return list of users specified in export_spec."""
     output_dict: dict[str, Any] = {}
 
     # TODO: Handle permissions & groups
     with ManagedUserSession(user_store.session()) as user_store_session:
-        for user in export_spec.users:
+        for user in user_list:
             output_dict[user] = user_store_session.user_mapper.read(
                 user
             ).to_json()
@@ -277,20 +352,11 @@ def _export_users(
     return output_dict
 
 
-def _export_catalogs(
-    export_spec: ExportSpec, catalog_stores: CatalogStoreGroup
-) -> dict[str, Any]:
-    """Return the local test catalog."""
-    output_dict: dict[str, Any] = {}
-
-    for catalog_name in export_spec.catalogs:
-        with ManagedCatalogSession(
-            catalog_stores.catalogs[catalog_name].session()
-        ) as catalog_store_session:
-            output_dict[catalog_name] = []
-            for (
-                catalog_entry
-            ) in catalog_store_session.entry_mapper.list_details():
-                output_dict[catalog_name].append(catalog_entry.to_json())
-
-    return output_dict
+def _add_cl_dependency(
+    dependencies: dict[CustomListName, set[str]],
+    list_name: CustomListName,
+    entry_name: str,
+) -> None:
+    """Add one referenced entry to its custom list."""
+    if entry_name:
+        dependencies.setdefault(list_name, set()).add(entry_name)
