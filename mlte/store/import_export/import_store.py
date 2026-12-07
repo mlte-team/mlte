@@ -20,6 +20,7 @@ from mlte.store.import_export.constants import (
     USERS_KEY,
     VERSIONS_KEY,
 )
+from mlte.store.user.policy import model_policy
 from mlte.store.user.store import UserStore
 from mlte.store.user.store_session import ManagedUserSession
 from mlte.user.model import BasicUser, User
@@ -48,12 +49,12 @@ def import_store(
     if custom_list_data:
         _custom_list_check(custom_list_data, custom_list_store, force)
 
-    if user_data:
-        _import_users(user_data, user_store, force)
     if custom_list_data:
         _import_custom_lists(custom_list_data, custom_list_store, force)
     if MODELS_KEY in import_data and import_data[MODELS_KEY] is not None:
-        _import_artifacts(import_data[MODELS_KEY], artifact_store, force)
+        _import_artifacts(import_data[MODELS_KEY], artifact_store, user_store, force)
+    if user_data:
+        _import_users(user_data, user_store, force)
     if CATALOG_KEY in import_data and import_data[CATALOG_KEY] is not None:
         _import_catalogs(import_data[CATALOG_KEY], catalog_stores, force)
 
@@ -170,6 +171,7 @@ def _catalogs_check(
 def _import_artifacts(
     artifact_data: dict[str, Any],
     artifact_store: ArtifactStore,
+    user_store: UserStore,
     force: bool = False,
 ) -> None:
     """Import artifact data into store."""
@@ -185,6 +187,13 @@ def _import_artifacts(
                 artifact_store_session.model_mapper.create(
                     Model(identifier=model_id)
                 )
+
+                with ManagedUserSession(user_store.session()) as user_store_session:
+                    admin_user = user_store_session.user_mapper.read("admin")
+
+                    _ = model_policy.create_model_policy(
+                        model_id, admin_user, user_store_session.policy_store
+                    )
 
             existing_versions = set(version_mapper.list_all(model_id))
 
@@ -243,19 +252,34 @@ def _import_users(
     user_store: UserStore,
     force: bool = False,
 ) -> None:
-    """Import user data into store."""
-    with ManagedUserSession(user_store.session()) as user_store_session:
-        user_name_list = user_store_session.user_mapper.list_all()
+    """Import users with groups and permissions present in the destination."""
+    with ManagedUserSession(user_store.session()) as session:
+        user_mapper = session.user_mapper
+        existing_users = set(user_mapper.list_all())
+        existing_groups = set(session.group_mapper.list_all())
+        existing_permissions = set(session.permission_mapper.list_all())
 
-        for user_name in user_data.keys():
-            if user_name not in user_name_list:
-                user_store_session.user_mapper.create(
-                    User(**user_data[user_name])
-                )
-            elif force:
-                user_store_session.user_mapper.edit(
-                    BasicUser(**user_data[user_name])
-                )
+        for user_name, user in user_data.items():
+            user_exists = user_name in existing_users
+            if user_exists and not force:
+                continue
+
+            user = BasicUser(**user) if user_exists else User(**user)
+            user.groups = [
+                group for group in user.groups if group.name in existing_groups
+            ]
+
+            for group in user.groups:
+                group.permissions = [
+                    permission
+                    for permission in group.permissions
+                    if permission.to_str() in existing_permissions
+                ]
+
+            if isinstance(user, User):
+                user_mapper.create(user)
+            else:
+                user_mapper.edit(user)
 
 
 def _import_catalogs(
