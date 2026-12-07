@@ -6,8 +6,9 @@ and provides a clean structure for forwarding them to the core MLTE API.
 
 import logging
 import sys
-from fastapi import FastAPI
+
 import uvicorn
+from fastapi import FastAPI
 from fastmcp import FastMCP
 
 from mlte.mcp import tools
@@ -23,34 +24,38 @@ def create_app() -> FastAPI:
     # Initialize the high-level FastMCP application framework.
     mcp = FastMCP(
         "MLTE MCP Agent Bridge",
-        description="Provides tools and resources for interacting with the MLTE backend."
+        description="Provides tools and resources for interacting with the MLTE backend.",
     )
 
     # Register tools.
     tools.register_tools(mcp)
 
-    # Convert the FastMCP server instance into a FastAPI app.
-    mcp_web_app: FastAPI = mcp.http_app()
-    return mcp_web_app
+    # Convert the FastMCP server instance into a starlette app.
+    mcp_web_app = mcp.http_app()
+
+    # Wrap inside a FastAPI instance and pass the lifespan so session management works.
+    app = FastAPI(
+        title="MLTE MCP Server",
+        lifespan=mcp_web_app.lifespan,
+    )
+    app.mount("/", mcp_web_app)
+
+    return app
 
 
-def run(
-    host: str,
-    port: int,
-    backend: str
-):
+def run(host: str, port: int, backend: str) -> int:
     """
     Run the MCP server.
     :param host: The application host
     :param port: The application port
     :param backend: The URL to the backend
-    :return: Return code    
+    :return: Return code.
     """
     # Setup logging configuration
     logging.basicConfig(level=logging.INFO)
 
     # Create the actual app as a FastAPI app, with FastMCP inside.
-    mcp_web_app = create_app()    
+    mcp_web_app = create_app()
 
     # Run server.
     logging.info(f"Starting FastMCP Web Server at http://{host}:{port}")
