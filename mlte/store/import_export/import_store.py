@@ -40,26 +40,20 @@ def import_store(
     :param force: Flag to overwrite data currently in the stores.
     """
 
+    custom_list_data = import_data.get(CUSTOM_LISTS_KEY) or {}
+    user_data = import_data.get(USERS_KEY) or {}
     if not force:
-        _store_check(
-            import_data,
-            artifact_store,
-            custom_list_store,
-            user_store,
-            catalog_stores,
-        )
+        _store_check(import_data, artifact_store, user_store, catalog_stores)
 
+    if custom_list_data:
+        _custom_list_check(custom_list_data, custom_list_store, force)
+
+    if user_data:
+        _import_users(user_data, user_store, force)
+    if custom_list_data:
+        _import_custom_lists(custom_list_data, custom_list_store, force)
     if MODELS_KEY in import_data and import_data[MODELS_KEY] is not None:
         _import_artifacts(import_data[MODELS_KEY], artifact_store, force)
-    if (
-        CUSTOM_LISTS_KEY in import_data
-        and import_data[CUSTOM_LISTS_KEY] is not None
-    ):
-        _import_custom_lists(
-            import_data[CUSTOM_LISTS_KEY], custom_list_store, force
-        )
-    if USERS_KEY in import_data and import_data[USERS_KEY] is not None:
-        _import_users(import_data[USERS_KEY], user_store, force)
     if CATALOG_KEY in import_data and import_data[CATALOG_KEY] is not None:
         _import_catalogs(import_data[CATALOG_KEY], catalog_stores, force)
 
@@ -67,18 +61,15 @@ def import_store(
 def _store_check(
     import_data: dict[str, Any],
     artifact_store: ArtifactStore,
-    custom_list_store: CustomListStore,
     user_store: UserStore,
     catalog_stores: CatalogStoreGroup,
 ) -> None:
-    """Check if any of the data to be imported is already in the store."""
-    if MODELS_KEY in import_data:
+    """Check for model and catalog conflicts before importing."""
+    if import_data.get(MODELS_KEY):
         _artifact_check(import_data[MODELS_KEY], artifact_store)
-    if CUSTOM_LISTS_KEY in import_data:
-        _custom_list_check(import_data[CUSTOM_LISTS_KEY], custom_list_store)
     if USERS_KEY in import_data:
         _users_check(import_data[USERS_KEY], user_store)
-    if CATALOG_KEY in import_data:
+    if import_data.get(CATALOG_KEY):
         _catalogs_check(import_data[CATALOG_KEY], catalog_stores)
 
 
@@ -99,27 +90,53 @@ def _artifact_check(
 def _custom_list_check(
     custom_list_data: dict[str, Any],
     custom_list_store: CustomListStore,
+    force: bool,
 ) -> None:
-    """Check if any custom list entries to be imported are already in the store."""
-    with ManagedCustomListSession(
-        custom_list_store.session()
-    ) as custom_list_store_session:
-        for list_name in custom_list_data.keys():
-            if list_name not in list(map(str, CustomListName)):
+    """Check custom list conflicts and quality attribute parents before writing."""
+    qa_categories = CustomListName("qa_categories")
+    quality_attributes = CustomListName("quality_attributes")
+
+    with ManagedCustomListSession(custom_list_store.session()) as session:
+        mapper = session.custom_list_entry_mapper
+        for list_name, entries in custom_list_data.items():
+            try:
+                custom_list_name = CustomListName(list_name)
+            except ValueError as exc:
                 raise errors.ErrorNotFound(
                     f"CustomListName {list_name} does not exist."
-                )
+                ) from exc
 
-            list_name = CustomListName(list_name)
-            entry_id_list = (
-                custom_list_store_session.custom_list_entry_mapper.list_all(
-                    list_name
-                )
-            )
-            for entry in custom_list_data[list_name]:
-                if entry["name"] in entry_id_list:
+            if force:
+                continue
+
+            existing_entries = {
+                entry.name: entry.to_json()
+                for entry in mapper.list_details(custom_list_name)
+            }
+            for entry in entries:
+                name = entry["name"]
+                if name not in existing_entries:
+                    continue
+                incoming = CustomListEntryModel(**entry).to_json()
+                if incoming != existing_entries[name]:
                     raise errors.ErrorAlreadyExists(
-                        f"Entry {entry['name']} in Custom List {list_name}"
+                        f"Entry {name} in Custom List {list_name}"
+                    )
+
+        attributes_with_parents = {
+            entry["name"]: entry["parent"]
+            for entry in custom_list_data.get(quality_attributes, [])
+            if entry.get("parent")
+        }
+        if attributes_with_parents:
+            available_categories = set(mapper.list_all(qa_categories))
+            available_categories.update(
+                entry["name"] for entry in custom_list_data.get(qa_categories, [])
+            )
+            for attribute, parent in attributes_with_parents.items():
+                if parent not in available_categories:
+                    raise errors.ErrorNotFound(
+                        f"QA category {parent} for quality attribute {attribute}"
                     )
 
 
@@ -160,7 +177,6 @@ def _import_artifacts(
         artifact_store.session()
     ) as artifact_store_session:
         model_id_list = artifact_store_session.model_mapper.list_all()
-
         artifact_mapper = artifact_store_session.artifact_mapper
         version_mapper = artifact_store_session.version_mapper
 
@@ -202,30 +218,30 @@ def _import_custom_lists(
     custom_list_store: CustomListStore,
     force: bool = False,
 ) -> None:
-    """Imoprt custom list data into store."""
+    """Import custom list entries, creating QA categories before attributes."""
+    qa_categories = CustomListName("qa_categories")
+    list_names = sorted(custom_list_data, key=lambda name: name != qa_categories)
+
     with ManagedCustomListSession(
         custom_list_store.session()
     ) as custom_list_store_session:
-        for list_name in custom_list_data.keys():
-            list_name = CustomListName(list_name)
-            entry_id_list = (
-                custom_list_store_session.custom_list_entry_mapper.list_all(
-                    list_name
-                )
-            )
+        mapper = custom_list_store_session.custom_list_entry_mapper
+        for list_name in list_names:
+            custom_list_name = CustomListName(list_name)
+            existing_names = set(mapper.list_all(custom_list_name))
             for entry in custom_list_data[list_name]:
-                if entry["name"] not in entry_id_list:
-                    custom_list_store_session.custom_list_entry_mapper.create(
-                        CustomListEntryModel(**entry), list_name
-                    )
-                elif entry["name"] in entry_id_list and force:
-                    custom_list_store_session.custom_list_entry_mapper.edit(
-                        CustomListEntryModel(**entry), list_name
-                    )
+                name = entry["name"]
+                if name not in existing_names:
+                    mapper.create(CustomListEntryModel(**entry), custom_list_name)
+                    existing_names.add(name)
+                elif force:
+                    mapper.edit(CustomListEntryModel(**entry), custom_list_name)
 
 
 def _import_users(
-    user_data: dict[str, Any], user_store: UserStore, force: bool = False
+    user_data: dict[str, Any],
+    user_store: UserStore,
+    force: bool = False,
 ) -> None:
     """Import user data into store."""
     with ManagedUserSession(user_store.session()) as user_store_session:
@@ -236,7 +252,7 @@ def _import_users(
                 user_store_session.user_mapper.create(
                     User(**user_data[user_name])
                 )
-            elif user_name in user_name_list and force:
+            elif force:
                 user_store_session.user_mapper.edit(
                     BasicUser(**user_data[user_name])
                 )
