@@ -1,5 +1,6 @@
 """Configuration management for FastMCP application."""
 
+from pydantic import SecretStr
 from pydantic_settings import SettingsConfigDict
 
 from mlte.config.common_config import CommonSettings, PortStr
@@ -23,6 +24,12 @@ class Settings(CommonSettings):
 
     BACKEND_URI: str = DEFAULT_BACKEND_ADDRESS
     """The URI for the backend."""
+
+    MCP_API_USER: str | None = None
+    """Optional user to connect to API."""
+
+    MCP_API_PASSWORD: SecretStr | None = None
+    """Optional password to connect to API."""
 
     model_config = SettingsConfigDict(case_sensitive=True, env_file=".env.mcp")
 
