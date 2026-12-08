@@ -11,7 +11,7 @@ from mlte.mcp.config import settings
 API_TOKEN_PATH = "api/token"
 
 
-# In-memory cache for the service account JWT
+# In-memory cache for the token to access the backend.
 _cached_token: str | None = None
 _token_expires_at: float = 0.0
 _token_lock = asyncio.Lock()

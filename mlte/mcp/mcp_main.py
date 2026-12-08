@@ -14,7 +14,6 @@ from fastmcp import FastMCP
 from mlte.mcp import tools
 from mlte.mcp.config import settings
 
-
 # Application exit codes
 EXIT_SUCCESS = 0
 EXIT_FAILURE = 1
