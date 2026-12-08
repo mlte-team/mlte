@@ -11,9 +11,8 @@ from mlte.store.artifact.store_session import ManagedArtifactSession
 from mlte.store.base import StoreType
 from mlte.store.catalog.store_session import ManagedCatalogSession
 from mlte.store.custom_list.store_session import ManagedCustomListSession
-from mlte.store.import_export.constants import VERSIONS_KEY, CARDS_KEY
+from mlte.store.import_export.constants import CARDS_KEY, MODELS_KEY, VERSIONS_KEY
 from mlte.store.import_export.import_store import (
-    _import_artifacts,
     _import_catalogs,
     _import_custom_lists,
     _import_users,
@@ -84,22 +83,37 @@ def test_import_artifacts(
 
     model_id = "model0"
     version_id = "version0"
-    artifact_id = "myid"
-    artifact_type = ArtifactType.NEGOTIATION_CARD
-    artifact = ArtifactModelFactory.make(artifact_type, artifact_id)
-    import_data = {model_id: {
-        VERSIONS_KEY: {version_id: {
-            artifact_id: artifact.to_json()}},
-        CARDS_KEY: {},
-        }}
+    card = ArtifactModelFactory.make(ArtifactType.NEGOTIATION_CARD, "myid")
+    evidence = ArtifactModelFactory.make(ArtifactType.EVIDENCE, "evidence0")
+    import_data = {
+        MODELS_KEY: {
+            model_id: {
+                VERSIONS_KEY: {
+                    version_id: {
+                        evidence.header.identifier: evidence.to_json()
+                    }
+                },
+                CARDS_KEY: {card.header.identifier: card.to_json()},
+            }
+        }
+    }
 
-    _import_artifacts(import_data, stores.artifact_store, stores.user_store)
+    import_store(
+        import_data,
+        stores.artifact_store,
+        stores.custom_list_store,
+        stores.user_store,
+        stores.catalog_stores,
+    )
 
     with ManagedArtifactSession(
         stores.artifact_store.session()
     ) as artifact_store_session:
-        assert artifact == artifact_store_session.artifact_mapper.read(
-            f"card.{artifact_id}", (model_id, version_id)
+        assert card == artifact_store_session.artifact_mapper.read(
+            card.header.identifier, (model_id, version_id)
+        )
+        assert evidence == artifact_store_session.artifact_mapper.read(
+            evidence.header.identifier, (model_id, version_id)
         )
 
 
@@ -113,19 +127,17 @@ def test_import_custom_lists(
     stores: UnifiedStore = create_test_unified_store(
         store_type, tmp_path, patched_setup_stores
     )
-    list_name = CustomListName(list(CUSTOM_LIST_EXPORT_DATA)[0])
-    entry = CUSTOM_LIST_EXPORT_DATA[list_name.value][0]
-
     _import_custom_lists(CUSTOM_LIST_EXPORT_DATA, stores.custom_list_store)
 
     with ManagedCustomListSession(
         stores.custom_list_store.session()
     ) as custom_list_store_session:
-        assert CustomListEntryModel(
-            **entry
-        ) == custom_list_store_session.custom_list_entry_mapper.read(
-            entry["name"], list_name
-        )
+        mapper = custom_list_store_session.custom_list_entry_mapper
+        for list_name, entries in CUSTOM_LIST_EXPORT_DATA.items():
+            for entry in entries:
+                assert CustomListEntryModel(**entry) == mapper.read(
+                    entry["name"], CustomListName(list_name)
+                )
 
 
 @pytest.mark.parametrize("store_type", list(store_types()))
@@ -141,11 +153,22 @@ def test_import_users(
     username = list(USER_EXPORT_DATA)[0]
     user = USER_EXPORT_DATA[username]
 
-    _import_users(USER_EXPORT_DATA, stores.user_store)
+    _import_users(
+        {
+            username: {
+                **user,
+                "groups": [{"name": "missing-import-group", "permissions": []}],
+            }
+        },
+        stores.user_store,
+    )
 
     with ManagedUserSession(stores.user_store.session()) as user_store_session:
-        # TODO: In the future we should also probably check permissions
-        assert User(**user) == user_store_session.user_mapper.read(username)
+        imported_user = user_store_session.user_mapper.read(username)
+        assert User(**user) == imported_user
+        assert "missing-import-group" not in {
+            group.name for group in imported_user.groups
+        }
 
 
 @pytest.mark.parametrize("store_type", list(store_types()))
