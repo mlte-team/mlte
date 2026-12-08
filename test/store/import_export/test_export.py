@@ -14,6 +14,7 @@ from mlte.store.artifact.store_session import ManagedArtifactSession
 from mlte.store.base import StoreType
 from mlte.store.constants import LOCAL_CATALOG_STORE_ID, SAMPLE_CATALOG_STORE_ID
 from mlte.store.import_export.constants import (
+    CARDS_KEY,
     CATALOG_KEY,
     CUSTOM_LISTS_KEY,
     EXPORT_JSON_FILE,
@@ -151,11 +152,11 @@ def test_export_artifacts(
         all_export_spec.models, stores.artifact_store
     )
     assert (
-        written_artifact.header.identifier in all_export[model_id][version_id]
+        written_artifact.header.identifier in all_export[model_id][CARDS_KEY]
     )
     assert (
         written_artifact.to_json()
-        == all_export[model_id][version_id][written_artifact.header.identifier]
+        == all_export[model_id][CARDS_KEY][written_artifact.header.identifier]
     )
 
     partial_spec = ExportSpec(
@@ -170,13 +171,14 @@ def test_export_artifacts(
     partial_export, _ = _export_artifacts(
         partial_spec.models, stores.artifact_store
     )
+    # TODO : Add a version check here too, add another artifact to the export
     assert (
         written_artifact.header.identifier
-        in partial_export[model_id][version_id]
+        in partial_export[model_id][CARDS_KEY]
     )
     assert (
         written_artifact.to_json()
-        == partial_export[model_id][version_id][
+        == partial_export[model_id][CARDS_KEY][
             written_artifact.header.identifier
         ]
     )

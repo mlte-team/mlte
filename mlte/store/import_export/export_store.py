@@ -92,7 +92,7 @@ class ExportSpec:
                     resolved_models[model_id] = set(
                         session.version_mapper.list_all(model_id)
                     )
-                elif not versions:
+                elif versions:
                     resolved_models[model_id] = versions
 
         return resolved_models
@@ -293,7 +293,8 @@ def _export_catalogs(
 
             for entry in session.entry_mapper.list_details():
                 entries.append(entry.to_json())
-                _add_cl_dependency(cl_deps, tags_list, entry.tags)
+                for tag in entry.tags:
+                    _add_cl_dependency(cl_deps, tags_list, tag)
                 _add_cl_dependency(
                     cl_deps, quality_attributes, entry.quality_attribute
                 )

@@ -11,6 +11,7 @@ from mlte.store.artifact.store_session import ManagedArtifactSession
 from mlte.store.base import StoreType
 from mlte.store.catalog.store_session import ManagedCatalogSession
 from mlte.store.custom_list.store_session import ManagedCustomListSession
+from mlte.store.import_export.constants import VERSIONS_KEY, CARDS_KEY
 from mlte.store.import_export.import_store import (
     _import_artifacts,
     _import_catalogs,
@@ -86,7 +87,11 @@ def test_import_artifacts(
     artifact_id = "myid"
     artifact_type = ArtifactType.NEGOTIATION_CARD
     artifact = ArtifactModelFactory.make(artifact_type, artifact_id)
-    import_data = {model_id: {version_id: {artifact_id: artifact.to_json()}}}
+    import_data = {model_id: {
+        VERSIONS_KEY: {version_id: {
+            artifact_id: artifact.to_json()}},
+        CARDS_KEY: {},
+        }}
 
     _import_artifacts(import_data, stores.artifact_store, stores.user_store)
 

@@ -5,49 +5,55 @@ from unittest.mock import patch
 
 import pytest
 
+from mlte.custom_list.custom_list_names import CustomListName
 from mlte.store.artifact.store import ArtifactStore
 from mlte.store.catalog.catalog_group import CatalogStoreGroup
 from mlte.store.custom_list.store import CustomListStore
 from mlte.store.import_export.constants import (
+    CARDS_KEY,
     CATALOG_KEY,
     CUSTOM_LISTS_KEY,
     MODELS_KEY,
     USERS_KEY,
+    VERSIONS_KEY,
 )
 from mlte.store.import_export.export_store import ExportSpec, _export
 from mlte.store.user.store import UserStore
 
 ARTIFACT_EXPORT_DATA: dict[str, Any] = {
     "testModel": {
-        "0.0.1": {
-            "evidence.accuracy across gardens": {
-                "header": {
-                    "identifier": "evidence.accuracy across gardens",
-                    "type": "evidence",
-                    "timestamp": 1770690184,
-                    "creator": None,
-                    "level": "version",
-                },
-                "body": {
-                    "artifact_type": "evidence",
-                    "metadata": {
-                        "test_case_id": "accuracy across gardens",
-                        "measurement": {
-                            "measurement_class": "mlte.measurement.external_measurement.ExternalMeasurement",
-                            "output_class": "mlte.evidence.types.array.Array",
-                            "additional_data": {
-                                "function": "__main__.calculate_model_performance_acc"
+        VERSIONS_KEY: {
+            "0.0.1": {
+                "evidence.accuracy across gardens": {
+                    "header": {
+                        "identifier": "evidence.accuracy across gardens",
+                        "type": "evidence",
+                        "timestamp": 1770690184,
+                        "creator": None,
+                        "level": "version",
+                    },
+                    "body": {
+                        "artifact_type": "evidence",
+                        "metadata": {
+                            "test_case_id": "accuracy across gardens",
+                            "measurement": {
+                                "measurement_class": "mlte.measurement.external_measurement.ExternalMeasurement",
+                                "output_class": "mlte.evidence.types.array.Array",
+                                "additional_data": {
+                                    "function": "__main__.calculate_model_performance_acc"
+                                },
                             },
                         },
-                    },
-                    "evidence_class": "mlte.evidence.types.array.Array",
-                    "value": {
-                        "evidence_type": "array",
-                        "data": [0.981, 0.948, 0.961],
+                        "evidence_class": "mlte.evidence.types.array.Array",
+                        "value": {
+                            "evidence_type": "array",
+                            "data": [0.981, 0.948, 0.961],
+                        },
                     },
                 },
             },
-        }
+        },
+        CARDS_KEY: {},
     }
 }
 CUSTOM_LIST_EXPORT_DATA: dict[str, Any] = {
@@ -113,24 +119,24 @@ def patched_export():
     """Fixture to patch export functions."""
 
     def _export_artifacts_with_fixtures(
-        export_spec: ExportSpec, artifact_store: ArtifactStore
+        selected_models: dict[str, set[str]], artifact_store: ArtifactStore
     ):
-        return ARTIFACT_EXPORT_DATA
+        return ARTIFACT_EXPORT_DATA, {}
 
     def _export_custom_lists_with_fixtures(
-        export_spec: ExportSpec, custom_list_store: CustomListStore
+        full_list_names: set[CustomListName], required_entries: dict[CustomListName, set[str]], custom_list_store: CustomListStore,
     ):
         return CUSTOM_LIST_EXPORT_DATA
 
     def _export_users_with_fixtures(
-        export_spec: ExportSpec, user_store: UserStore
+        user_list: set[str], user_store: UserStore
     ):
         return USER_EXPORT_DATA
 
     def _export_catalogs_with_fixtures(
-        export_spec: ExportSpec, catalog_stores: CatalogStoreGroup
+        selected_catalogs: set[str], catalog_stores: CatalogStoreGroup
     ):
-        return CATALOG_EXPORT_DATA
+        return CATALOG_EXPORT_DATA, {}
 
     with (
         patch(
