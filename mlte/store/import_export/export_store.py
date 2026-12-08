@@ -6,6 +6,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from mlte.artifact.type import ArtifactType
 from mlte.custom_list.custom_list_names import CustomListName
 from mlte.store.artifact.store import ArtifactStore
 from mlte.store.artifact.store_session import ManagedArtifactSession
@@ -53,12 +54,12 @@ class ExportSpec:
         artifact_store: ArtifactStore,
         user_store: UserStore,
         catalog_stores: CatalogStoreGroup,
-        models: dict[str, list[str] | ExportWildcard]
+        models: dict[str, set[str] | ExportWildcard]
         | ExportWildcard
         | None = None,
-        custom_lists: list[CustomListName] | ExportWildcard | None = None,
-        users: list[str] | ExportWildcard | None = None,
-        catalogs: list[str] | ExportWildcard | None = None,
+        custom_lists: set[CustomListName] | ExportWildcard | None = None,
+        users: set[str] | ExportWildcard | None = None,
+        catalogs: set[str] | ExportWildcard | None = None,
     ) -> None:
         self.models = self._setup_artifacts(artifact_store, models)
         self.custom_lists = self._setup_custom_lists(custom_lists)
@@ -68,16 +69,16 @@ class ExportSpec:
     def _setup_artifacts(
         self,
         artifact_store: ArtifactStore,
-        models: dict[str, list[str] | ExportWildcard] | ExportWildcard | None,
-    ) -> dict[str, list[str]]:
+        models: dict[str, set[str] | ExportWildcard] | ExportWildcard | None,
+    ) -> dict[str, set[str]]:
         """Setup artifact export, accounts for the all option."""
-        resolved_models: dict[str, list[str]] = {}
+        resolved_models: dict[str, set[str]] = {}
 
         if models is None:
             return resolved_models
 
         with ManagedArtifactSession(artifact_store.session()) as session:
-            target_models: dict[str, list[str] | ExportWildcard]
+            target_models: dict[str, set[str] | ExportWildcard]
             if models == EXPORT_WILDCARD:
                 target_models = {
                     model_id: EXPORT_WILDCARD
@@ -88,45 +89,45 @@ class ExportSpec:
 
             for model_id, versions in target_models.items():
                 if versions == EXPORT_WILDCARD:
-                    resolved_models[model_id] = session.version_mapper.list_all(
-                        model_id
+                    resolved_models[model_id] = set(
+                        session.version_mapper.list_all(model_id)
                     )
-                elif versions != []:
+                elif not versions:
                     resolved_models[model_id] = versions
 
         return resolved_models
 
     def _setup_custom_lists(
-        self, custom_lists: list[CustomListName] | ExportWildcard | None
-    ) -> list[CustomListName]:
+        self, custom_lists: set[CustomListName] | ExportWildcard | None
+    ) -> set[CustomListName]:
         """Setup custom list export, accounts for the all option."""
         if custom_lists is None:
-            return []
+            return set()
         elif custom_lists == EXPORT_WILDCARD:
-            return list(CustomListName)
+            return set(CustomListName)
         return custom_lists
 
     def _setup_users(
-        self, user_store: UserStore, users: list[str] | ExportWildcard | None
-    ) -> list[str]:
+        self, user_store: UserStore, users: set[str] | ExportWildcard | None
+    ) -> set[str]:
         """Setup user export, accounts for the all option."""
         if users is None:
-            return []
+            return set()
         elif users == EXPORT_WILDCARD:
             with ManagedUserSession(user_store.session()) as session:
-                return session.user_mapper.list_all()
+                return set(session.user_mapper.list_all())
         return users
 
     def _setup_catalogs(
         self,
         catalog_stores: CatalogStoreGroup,
-        catalogs: list[str] | ExportWildcard | None,
-    ) -> list[str]:
+        catalogs: set[str] | ExportWildcard | None,
+    ) -> set[str]:
         """Setup catalog export, accounts for the all option."""
         if catalogs is None:
-            return []
+            return set()
         elif catalogs == EXPORT_WILDCARD:
-            return list(catalog_stores.catalogs.keys())
+            return set(catalog_stores.catalogs.keys())
         return catalogs
 
 
@@ -198,12 +199,16 @@ def _export(
     cl_deps: dict[CustomListName, set[str]] = {}
 
     # Read items to be exported and handle dependencies
-    artifact_export, artifact_cl_deps = _export_artifacts(export_spec.models, artifact_store)
+    artifact_export, artifact_cl_deps = _export_artifacts(
+        export_spec.models, artifact_store
+    )
     export_dict[MODELS_KEY] = artifact_export
     for list_name, names in artifact_cl_deps.items():
         cl_deps.setdefault(list_name, set()).update(names)
 
-    catalog_export, catalog_cl_deps = _export_catalogs(export_spec.catalogs, catalog_stores)
+    catalog_export, catalog_cl_deps = _export_catalogs(
+        export_spec.catalogs, catalog_stores
+    )
     export_dict[CATALOG_KEY] = catalog_export
     for list_name, names in catalog_cl_deps.items():
         cl_deps.setdefault(list_name, set()).update(names)
@@ -215,8 +220,9 @@ def _export(
 
     return export_dict
 
+
 def _export_artifacts(
-    selected_models: dict[str, list[str]], artifact_store: ArtifactStore
+    selected_models: dict[str, set[str]], artifact_store: ArtifactStore
 ) -> tuple[dict[str, Any], dict[CustomListName, set[str]]]:
     """Export selected artifacts and collect their custom-list references."""
     output: dict[str, Any] = {}
@@ -240,16 +246,29 @@ def _export_artifacts(
                 for artifact_id in session.artifact_mapper.list_all(scope):
                     artifact = session.artifact_mapper.read(artifact_id, scope)
 
-                    if artifact.header.type == "card":
+                    if (
+                        artifact.body.artifact_type
+                        == ArtifactType.NEGOTIATION_CARD
+                    ):
                         cards[artifact_id] = artifact.to_json()
 
-                        _add_cl_dependency(cl_deps, problem_types, artifact.body.system.problem_type)
+                        _add_cl_dependency(
+                            cl_deps,
+                            problem_types,
+                            artifact.body.system.problem_type,
+                        )
 
                         for dataset in artifact.body.data:
-                            _add_cl_dependency(cl_deps, data_classifications, dataset.classification)
+                            _add_cl_dependency(
+                                cl_deps,
+                                data_classifications,
+                                dataset.classification,
+                            )
 
                         for requirement in artifact.body.system_requirements:
-                            _add_cl_dependency(cl_deps, quality_attributes, requirement.quality)
+                            _add_cl_dependency(
+                                cl_deps, quality_attributes, requirement.quality
+                            )
                     else:
                         version_artifacts[artifact_id] = artifact.to_json()
 
@@ -257,7 +276,7 @@ def _export_artifacts(
 
 
 def _export_catalogs(
-    selected_catalogs: list[str], catalog_stores: CatalogStoreGroup
+    selected_catalogs: set[str], catalog_stores: CatalogStoreGroup
 ) -> tuple[dict[str, Any], dict[CustomListName, set[str]]]:
     """Export selected catalogs and collect their custom-list dependencies."""
     output_dict: dict[str, Any] = {}
@@ -318,7 +337,9 @@ def _export_custom_lists(
 
             if not export_full_list and required_names is not None:
                 entries = [
-                    entry for entry in entries if entry["name"] in required_names
+                    entry
+                    for entry in entries
+                    if entry["name"] in required_names
                 ]
                 missing = required_names - {entry["name"] for entry in entries}
                 if missing:
@@ -336,13 +357,10 @@ def _export_custom_lists(
     return output
 
 
-def _export_users(
-    user_list: list[str], user_store: UserStore
-) -> dict[str, Any]:
+def _export_users(user_list: set[str], user_store: UserStore) -> dict[str, Any]:
     """Return list of users specified in export_spec."""
     output_dict: dict[str, Any] = {}
 
-    # TODO: Handle permissions & groups
     with ManagedUserSession(user_store.session()) as user_store_session:
         for user in user_list:
             output_dict[user] = user_store_session.user_mapper.read(

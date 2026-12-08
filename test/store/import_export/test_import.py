@@ -88,7 +88,7 @@ def test_import_artifacts(
     artifact = ArtifactModelFactory.make(artifact_type, artifact_id)
     import_data = {model_id: {version_id: {artifact_id: artifact.to_json()}}}
 
-    _import_artifacts(import_data, stores.artifact_store)
+    _import_artifacts(import_data, stores.artifact_store, stores.user_store)
 
     with ManagedArtifactSession(
         stores.artifact_store.session()

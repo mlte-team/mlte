@@ -52,7 +52,9 @@ def import_store(
     if custom_list_data:
         _import_custom_lists(custom_list_data, custom_list_store, force)
     if MODELS_KEY in import_data and import_data[MODELS_KEY] is not None:
-        _import_artifacts(import_data[MODELS_KEY], artifact_store, user_store, force)
+        _import_artifacts(
+            import_data[MODELS_KEY], artifact_store, user_store, force
+        )
     if user_data:
         _import_users(user_data, user_store, force)
     if CATALOG_KEY in import_data and import_data[CATALOG_KEY] is not None:
@@ -132,7 +134,8 @@ def _custom_list_check(
         if attributes_with_parents:
             available_categories = set(mapper.list_all(qa_categories))
             available_categories.update(
-                entry["name"] for entry in custom_list_data.get(qa_categories, [])
+                entry["name"]
+                for entry in custom_list_data.get(qa_categories, [])
             )
             for attribute, parent in attributes_with_parents.items():
                 if parent not in available_categories:
@@ -188,7 +191,9 @@ def _import_artifacts(
                     Model(identifier=model_id)
                 )
 
-                with ManagedUserSession(user_store.session()) as user_store_session:
+                with ManagedUserSession(
+                    user_store.session()
+                ) as user_store_session:
                     admin_user = user_store_session.user_mapper.read("admin")
 
                     _ = model_policy.create_model_policy(
@@ -229,7 +234,9 @@ def _import_custom_lists(
 ) -> None:
     """Import custom list entries, creating QA categories before attributes."""
     qa_categories = CustomListName("qa_categories")
-    list_names = sorted(custom_list_data, key=lambda name: name != qa_categories)
+    list_names = sorted(
+        custom_list_data, key=lambda name: name != qa_categories
+    )
 
     with ManagedCustomListSession(
         custom_list_store.session()
@@ -241,7 +248,9 @@ def _import_custom_lists(
             for entry in custom_list_data[list_name]:
                 name = entry["name"]
                 if name not in existing_names:
-                    mapper.create(CustomListEntryModel(**entry), custom_list_name)
+                    mapper.create(
+                        CustomListEntryModel(**entry), custom_list_name
+                    )
                     existing_names.add(name)
                 elif force:
                     mapper.edit(CustomListEntryModel(**entry), custom_list_name)

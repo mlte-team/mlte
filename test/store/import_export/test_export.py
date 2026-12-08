@@ -147,7 +147,9 @@ def test_export_artifacts(
     all_export_spec = create_all_export_spec(
         stores.artifact_store, stores.user_store, stores.catalog_stores
     )
-    all_export = _export_artifacts(all_export_spec, stores.artifact_store)
+    all_export, _ = _export_artifacts(
+        all_export_spec.models, stores.artifact_store
+    )
     assert (
         written_artifact.header.identifier in all_export[model_id][version_id]
     )
@@ -160,12 +162,14 @@ def test_export_artifacts(
         stores.artifact_store,
         stores.user_store,
         stores.catalog_stores,
-        {model_id: [version_id]},
+        {model_id: {version_id}},
         "*",
         "*",
         "*",
     )
-    partial_export = _export_artifacts(partial_spec, stores.artifact_store)
+    partial_export, _ = _export_artifacts(
+        partial_spec.models, stores.artifact_store
+    )
     assert (
         written_artifact.header.identifier
         in partial_export[model_id][version_id]
@@ -182,7 +186,7 @@ def test_export_artifacts(
         stores.user_store,
         stores.catalog_stores,
     )
-    none_export = _export_artifacts(none_spec, stores.artifact_store)
+    none_export, _ = _export_artifacts(none_spec.models, stores.artifact_store)
     assert none_export == {}
 
 
@@ -200,7 +204,9 @@ def test_export_custom_lists(
     all_export_spec = create_all_export_spec(
         stores.artifact_store, stores.user_store, stores.catalog_stores
     )
-    all_export = _export_custom_lists(all_export_spec, stores.custom_list_store)
+    all_export = _export_custom_lists(
+        all_export_spec.custom_lists, {}, stores.custom_list_store
+    )
     for name in CustomListName:
         assert name in all_export
 
@@ -209,21 +215,24 @@ def test_export_custom_lists(
         stores.user_store,
         stores.catalog_stores,
         {},
-        [CustomListName.TAGS],
-        [],
-        [],
+        {CustomListName.TAGS},
+        set(),
+        set(),
     )
     partial_export = _export_custom_lists(
-        partial_spec, stores.custom_list_store
+        partial_spec.custom_lists, {}, stores.custom_list_store
     )
     assert CustomListName.TAGS in partial_export
+    assert CustomListName.QA_CATEGORIES not in partial_export
 
     none_spec = ExportSpec(
         stores.artifact_store,
         stores.user_store,
         stores.catalog_stores,
     )
-    none_export = _export_custom_lists(none_spec, stores.custom_list_store)
+    none_export = _export_custom_lists(
+        none_spec.custom_lists, {}, stores.custom_list_store
+    )
     assert none_export == {}
 
 
@@ -257,7 +266,7 @@ def test_export_users(
         stores.user_store,
         stores.catalog_stores,
     )
-    full_export = _export_users(all_export_spec, stores.user_store)
+    full_export = _export_users(all_export_spec.users, stores.user_store)
     assert test_user.username in full_export
     assert test_user == User(**full_export[test_user.username])
 
@@ -266,11 +275,11 @@ def test_export_users(
         stores.user_store,
         stores.catalog_stores,
         {},
-        [],
-        [test_user.username],
-        [],
+        set(),
+        {test_user.username},
+        set(),
     )
-    partial_export = _export_users(partial_spec, stores.user_store)
+    partial_export = _export_users(partial_spec.users, stores.user_store)
     assert test_user.username in partial_export
     assert test_user == User(**partial_export[test_user.username])
 
@@ -279,7 +288,7 @@ def test_export_users(
         stores.user_store,
         stores.catalog_stores,
     )
-    none_export = _export_users(none_spec, stores.user_store)
+    none_export = _export_users(none_spec.users, stores.user_store)
     assert none_export == {}
 
 
@@ -295,7 +304,9 @@ def test_export_catalogs(
     all_export_spec = create_all_export_spec(
         stores.artifact_store, stores.user_store, stores.catalog_stores
     )
-    full_export = _export_catalogs(all_export_spec, stores.catalog_stores)
+    full_export, _ = _export_catalogs(
+        all_export_spec.catalogs, stores.catalog_stores
+    )
     assert SAMPLE_CATALOG_STORE_ID in full_export
     assert LOCAL_CATALOG_STORE_ID in full_export
 
@@ -304,11 +315,13 @@ def test_export_catalogs(
         stores.user_store,
         stores.catalog_stores,
         {},
-        [],
-        [],
-        [LOCAL_CATALOG_STORE_ID],
+        set(),
+        set(),
+        {LOCAL_CATALOG_STORE_ID},
     )
-    partial_export = _export_catalogs(partial_spec, stores.catalog_stores)
+    partial_export, _ = _export_catalogs(
+        partial_spec.catalogs, stores.catalog_stores
+    )
     assert SAMPLE_CATALOG_STORE_ID not in partial_export
     assert LOCAL_CATALOG_STORE_ID in partial_export
 
@@ -317,5 +330,5 @@ def test_export_catalogs(
         stores.user_store,
         stores.catalog_stores,
     )
-    none_export = _export_catalogs(none_spec, stores.catalog_stores)
+    none_export, _ = _export_catalogs(none_spec.catalogs, stores.catalog_stores)
     assert none_export == {}
