@@ -12,7 +12,7 @@ from mlte.mcp.api_client import get_backend_client
 async def fetch_model_details(model_id: str) -> str:
     """Retrieves high-level metadata for a model."""
     async with await get_backend_client() as client:
-        response = await client.get(f"/models/{model_id}")
+        response = await client.get(f"/api/model/{model_id}")
         return response.text
 
 
