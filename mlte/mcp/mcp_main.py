@@ -24,7 +24,7 @@ def create_app() -> FastAPI:
     # Initialize the high-level FastMCP application framework.
     mcp = FastMCP(
         "MLTE MCP Agent Bridge",
-        description="Provides tools and resources for interacting with the MLTE backend.",
+        instructions="Provides tools and resources for interacting with the MLTE backend.",
     )
 
     # Register tools.
