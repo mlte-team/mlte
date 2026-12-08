@@ -14,6 +14,7 @@ from fastmcp import FastMCP
 from mlte.mcp import tools
 from mlte.mcp.config import settings
 
+
 # Application exit codes
 EXIT_SUCCESS = 0
 EXIT_FAILURE = 1
@@ -31,7 +32,7 @@ def create_app() -> FastAPI:
     tools.register_tools(mcp)
 
     # Convert the FastMCP server instance into a starlette app.
-    mcp_web_app = mcp.http_app()
+    mcp_web_app = mcp.http_app(path="/")
 
     # Wrap inside a FastAPI instance and pass the lifespan so session management works.
     app = FastAPI(
