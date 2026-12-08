@@ -11,7 +11,11 @@ from mlte.store.artifact.store_session import ManagedArtifactSession
 from mlte.store.base import StoreType
 from mlte.store.catalog.store_session import ManagedCatalogSession
 from mlte.store.custom_list.store_session import ManagedCustomListSession
-from mlte.store.import_export.constants import CARDS_KEY, MODELS_KEY, VERSIONS_KEY
+from mlte.store.import_export.constants import (
+    CARDS_KEY,
+    MODELS_KEY,
+    VERSIONS_KEY,
+)
 from mlte.store.import_export.import_store import (
     _import_catalogs,
     _import_custom_lists,
@@ -89,9 +93,7 @@ def test_import_artifacts(
         MODELS_KEY: {
             model_id: {
                 VERSIONS_KEY: {
-                    version_id: {
-                        evidence.header.identifier: evidence.to_json()
-                    }
+                    version_id: {evidence.header.identifier: evidence.to_json()}
                 },
                 CARDS_KEY: {card.header.identifier: card.to_json()},
             }

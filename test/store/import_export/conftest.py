@@ -5,7 +5,6 @@ from unittest.mock import patch
 
 import pytest
 
-from mlte.artifact.model import ArtifactModel
 from mlte.artifact.type import ArtifactType
 from mlte.custom_list.custom_list_names import CustomListName
 from mlte.store.artifact.store import ArtifactStore
@@ -40,11 +39,15 @@ ARTIFACT_EXPORT_DATA: dict[str, Any] = {
     "testModel": {
         VERSIONS_KEY: {
             "0.0.1": {
-                "evidence.accuracy across gardens": ArtifactModelFactory.make(ArtifactType.EVIDENCE, "evidence.accuracy across gardens").to_json()
+                "evidence.accuracy across gardens": ArtifactModelFactory.make(
+                    ArtifactType.EVIDENCE, "evidence.accuracy across gardens"
+                ).to_json()
             },
         },
         CARDS_KEY: {
-            "card.default": ArtifactModelFactory.make(ArtifactType.NEGOTIATION_CARD, "card.default").to_json()
+            "card.default": ArtifactModelFactory.make(
+                ArtifactType.NEGOTIATION_CARD, "card.default"
+            ).to_json()
         },
     }
 }
@@ -122,9 +125,7 @@ def patched_export():
     ):
         return CUSTOM_LIST_EXPORT_DATA
 
-    def _export_users_with_fixtures(
-        user_list: set[str], user_store: UserStore
-    ):
+    def _export_users_with_fixtures(user_list: set[str], user_store: UserStore):
         return USER_EXPORT_DATA
 
     def _export_catalogs_with_fixtures(

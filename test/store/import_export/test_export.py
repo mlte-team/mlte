@@ -11,12 +11,10 @@ from mlte.artifact.type import ArtifactType
 from mlte.catalog.model import CatalogEntry
 from mlte.context.model import Model, Version
 from mlte.custom_list.custom_list_names import CustomListName
-from mlte.custom_list.model import CustomListEntryModel
 from mlte.store.artifact.store_session import ManagedArtifactSession
 from mlte.store.base import StoreType
 from mlte.store.catalog.store_session import ManagedCatalogSession
 from mlte.store.constants import LOCAL_CATALOG_STORE_ID, SAMPLE_CATALOG_STORE_ID
-from mlte.store.custom_list.store_session import ManagedCustomListSession
 from mlte.store.import_export.constants import (
     CARDS_KEY,
     CATALOG_KEY,
@@ -138,7 +136,9 @@ def test_export_artifacts(
 
     model_id = "model0"
     version_id = "version0"
-    card = ArtifactModelFactory.make(ArtifactType.NEGOTIATION_CARD, "card.default")
+    card = ArtifactModelFactory.make(
+        ArtifactType.NEGOTIATION_CARD, "card.default"
+    )
     evidence = ArtifactModelFactory.make(ArtifactType.EVIDENCE, "evidence0")
 
     with ManagedArtifactSession(
@@ -151,8 +151,10 @@ def test_export_artifacts(
         written_card = artifact_store_session.artifact_mapper.write_artifact(
             model_id, version_id, card
         )
-        written_evidence = artifact_store_session.artifact_mapper.write_artifact(
-            model_id, version_id, evidence
+        written_evidence = (
+            artifact_store_session.artifact_mapper.write_artifact(
+                model_id, version_id, evidence
+            )
         )
 
     all_export_spec = create_all_export_spec(
@@ -185,11 +187,11 @@ def test_export_artifacts(
     partial_export, _ = _export_artifacts(
         partial_spec.models, stores.artifact_store
     )
+    assert written_card.header.identifier in partial_export[model_id][CARDS_KEY]
     assert (
-        written_card.header.identifier
-        in partial_export[model_id][CARDS_KEY]
+        partial_export[model_id][CARDS_KEY][written_card.header.identifier]
+        == written_card.to_json()
     )
-    assert partial_export[model_id][CARDS_KEY][written_card.header.identifier] == written_card.to_json()
     assert partial_export[model_id][VERSIONS_KEY] == {
         version_id: {
             written_evidence.header.identifier: written_evidence.to_json()
