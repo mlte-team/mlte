@@ -3,10 +3,13 @@
 import asyncio
 import time
 
-import httpx
 from fastmcp.server.dependencies import get_http_request
+from httpx2 import AsyncClient
 
 from mlte.mcp.config import settings
+
+API_TOKEN_PATH = "api/token"
+
 
 # In-memory cache for the service account JWT
 _cached_token: str | None = None
@@ -30,10 +33,11 @@ async def _get_service_token() -> str | None:
         if _cached_token and time.time() < (_token_expires_at - 30):
             return _cached_token
 
-        async with httpx.AsyncClient(base_url=settings.BACKEND_URI) as client:
+        async with AsyncClient(base_url=settings.BACKEND_URI) as client:
             response = await client.post(
-                "/api/v1/token",
+                API_TOKEN_PATH,
                 data={
+                    "grant_type": "password",
                     "username": settings.MCP_API_USER,
                     "password": settings.MCP_API_PASSWORD.get_secret_value(),
                 },
@@ -47,7 +51,7 @@ async def _get_service_token() -> str | None:
             return _cached_token
 
 
-async def get_backend_client() -> httpx.AsyncClient:
+async def get_backend_client() -> AsyncClient:
     """
     Helper tool to construct an authorized HTTP client targeting the backend, to access tools.
     :return: An initialized asynchronous HTTP client.
@@ -68,4 +72,4 @@ async def get_backend_client() -> httpx.AsyncClient:
     if service_token:
         headers["Authorization"] = f"Bearer {service_token}"
 
-    return httpx.AsyncClient(base_url=settings.BACKEND_URI, headers=headers)
+    return AsyncClient(base_url=settings.BACKEND_URI, headers=headers)
