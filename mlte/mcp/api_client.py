@@ -61,15 +61,16 @@ async def get_backend_client() -> AsyncClient:
     # Try first if token comes with request.
     try:
         request = get_http_request()
-        if "authorization" in request.headers:
+        if request and "authorization" in request.headers:
             headers["Authorization"] = request.headers["authorization"]
     except RuntimeError:
         # Raised when called outside an HTTP context (e.g., unit tests or stdio).
         pass
 
-    # Fallback: Authenticate as the configured service account.
-    service_token = await _get_service_token()
-    if service_token:
-        headers["Authorization"] = f"Bearer {service_token}"
+    if "Authorization" not in headers:
+        # If no token was manually sent, get one.
+        service_token = await _get_service_token()
+        if service_token:
+            headers["Authorization"] = f"Bearer {service_token}"
 
     return AsyncClient(base_url=settings.BACKEND_URI, headers=headers)
