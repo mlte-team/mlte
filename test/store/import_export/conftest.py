@@ -20,15 +20,11 @@ from mlte.store.import_export.constants import (
 )
 from mlte.store.import_export.export_store import ExportSpec, _export
 from mlte.store.user.store import UserStore
-from test.fixture.artifact import ArtifactModelFactory
+from test.fixture.artifact import CLASSIFICATION, PROBLEM_TYPE, QUALITY_ATTRIBUTE, ArtifactModelFactory
 
-PROBLEM_TYPE = "Classification"
-CLASSIFICATION = "Unclassified"
 CATALOG_TAGS = ["Computer Vision", "Image"]
-QUALITY_ATTRIBUTE = "Analyzability"
-QA_CATEGORY = "Consistency"
 
-ARTIFACT_EXPORT_DEPENDENCIES = {CustomListName("problem_types"): {PROBLEM_TYPE}}
+ARTIFACT_EXPORT_DEPENDENCIES = {CustomListName("problem_types"): {PROBLEM_TYPE}, CustomListName("classification"): {CLASSIFICATION}, CustomListName("quality_attributes"): {QUALITY_ATTRIBUTE}}
 CATALOG_EXPORT_DEPENDENCIES = {
     CustomListName.TAGS: set(CATALOG_TAGS),
     CustomListName.QUALITY_ATTRIBUTES: {QUALITY_ATTRIBUTE},
