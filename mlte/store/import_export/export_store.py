@@ -244,7 +244,7 @@ def _export_artifacts(
 
                     if (
                         artifact.body.artifact_type
-                        == ArtifactType.NEGOTIATION_CARD
+                        == ArtifactType.NEGOTIATION_CARD and artifact_id not in cards
                     ):
                         cards[artifact_id] = artifact.to_json()
 
