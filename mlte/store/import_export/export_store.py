@@ -228,10 +228,6 @@ def _export_artifacts(
     output: dict[str, Any] = {}
     cl_deps: dict[CustomListName, set[str]] = {}
 
-    problem_types = CustomListName("problem_types")
-    data_classifications = CustomListName("classification")
-    quality_attributes = CustomListName("quality_attributes")
-
     with ManagedArtifactSession(artifact_store.session()) as session:
         for model_id, version_ids in selected_models.items():
             versions: dict[str, dict[str, Any]] = {}
@@ -254,20 +250,20 @@ def _export_artifacts(
 
                         _add_cl_dependency(
                             cl_deps,
-                            problem_types,
+                            CustomListName("problem_types"),
                             artifact.body.system.problem_type,
                         )
 
                         for dataset in artifact.body.data:
                             _add_cl_dependency(
                                 cl_deps,
-                                data_classifications,
+                                CustomListName("classification"),
                                 dataset.classification,
                             )
 
                         for requirement in artifact.body.system_requirements:
                             _add_cl_dependency(
-                                cl_deps, quality_attributes, requirement.quality
+                                cl_deps, CustomListName("quality_attributes"), requirement.quality
                             )
                     else:
                         version_artifacts[artifact_id] = artifact.to_json()
