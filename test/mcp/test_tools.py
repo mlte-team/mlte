@@ -1,4 +1,4 @@
-"""Unit tests for mlte.mcp.tools."""
+"""Unit tests for the MCP tools module."""
 
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
