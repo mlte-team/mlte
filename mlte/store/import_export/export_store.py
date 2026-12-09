@@ -244,7 +244,8 @@ def _export_artifacts(
 
                     if (
                         artifact.body.artifact_type
-                        == ArtifactType.NEGOTIATION_CARD and artifact_id not in cards
+                        == ArtifactType.NEGOTIATION_CARD
+                        and artifact_id not in cards
                     ):
                         cards[artifact_id] = artifact.to_json()
 
@@ -263,7 +264,9 @@ def _export_artifacts(
 
                         for requirement in artifact.body.system_requirements:
                             _add_cl_dependency(
-                                cl_deps, CustomListName("quality_attributes"), requirement.quality
+                                cl_deps,
+                                CustomListName("quality_attributes"),
+                                requirement.quality,
                             )
                     else:
                         version_artifacts[artifact_id] = artifact.to_json()
