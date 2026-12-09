@@ -152,9 +152,7 @@ async function populateFlatData(): Promise<Record<FlatCategoryKey, string[]>> {
   return {
     users: users || [],
     custom_lists: customLists || [],
-    catalogs: catalogs
-      .filter((c) => c.id !== "sample")
-      .map((c) => c.id),
+    catalogs: catalogs.filter((c) => c.id !== "sample").map((c) => c.id),
   };
 }
 
