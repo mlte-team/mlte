@@ -290,6 +290,8 @@ def _import_users(
                 group for group in user.groups if group.name in existing_groups
             ]
 
+            # NOTE : This allows a user to maintain permissions to a resource with the same name as they had in their
+            #   previous system.
             for group in user.groups:
                 group.permissions = [
                     permission

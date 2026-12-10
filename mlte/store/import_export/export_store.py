@@ -197,36 +197,42 @@ def _export(
     }
 
     cl_deps: dict[CustomListName, set[str]] = {}
+    user_deps: set[str] = set()
 
     # Read items to be exported and handle dependencies
-    artifact_export, artifact_cl_deps = _export_artifacts(
+    artifact_export, artifact_cl_deps, artifact_user_deps = _export_artifacts(
         export_spec.models, artifact_store
     )
     export_dict[MODELS_KEY] = artifact_export
     for list_name, names in artifact_cl_deps.items():
         cl_deps.setdefault(list_name, set()).update(names)
+    user_deps = user_deps | artifact_user_deps
 
-    catalog_export, catalog_cl_deps = _export_catalogs(
+    catalog_export, catalog_cl_deps, catalog_user_deps = _export_catalogs(
         export_spec.catalogs, catalog_stores
     )
     export_dict[CATALOG_KEY] = catalog_export
     for list_name, names in catalog_cl_deps.items():
         cl_deps.setdefault(list_name, set()).update(names)
+    user_deps = user_deps | catalog_user_deps
 
     export_dict[CUSTOM_LISTS_KEY] = _export_custom_lists(
         export_spec.custom_lists, cl_deps, custom_list_store
     )
-    export_dict[USERS_KEY] = _export_users(export_spec.users, user_store)
+    export_dict[USERS_KEY] = _export_users(
+        export_spec.users, user_deps, user_store
+    )
 
     return export_dict
 
 
 def _export_artifacts(
     selected_models: dict[str, set[str]], artifact_store: ArtifactStore
-) -> tuple[dict[str, Any], dict[CustomListName, set[str]]]:
+) -> tuple[dict[str, Any], dict[CustomListName, set[str]], set[str]]:
     """Export selected artifacts and collect their custom-list references."""
     output: dict[str, Any] = {}
     cl_deps: dict[CustomListName, set[str]] = {}
+    user_deps: set[str] = set()
 
     with ManagedArtifactSession(artifact_store.session()) as session:
         for model_id, version_ids in selected_models.items():
@@ -241,6 +247,8 @@ def _export_artifacts(
 
                 for artifact_id in session.artifact_mapper.list_all(scope):
                     artifact = session.artifact_mapper.read(artifact_id, scope)
+                    if artifact.header.creator:
+                        user_deps.add(str(artifact.header.creator))
 
                     if (
                         artifact.body.artifact_type
@@ -271,15 +279,16 @@ def _export_artifacts(
                     else:
                         version_artifacts[artifact_id] = artifact.to_json()
 
-    return output, cl_deps
+    return output, cl_deps, user_deps
 
 
 def _export_catalogs(
     selected_catalogs: set[str], catalog_stores: CatalogStoreGroup
-) -> tuple[dict[str, Any], dict[CustomListName, set[str]]]:
+) -> tuple[dict[str, Any], dict[CustomListName, set[str]], set[str]]:
     """Export selected catalogs and collect their custom-list dependencies."""
     output_dict: dict[str, Any] = {}
     cl_deps: dict[CustomListName, set[str]] = {}
+    user_deps: set[str] = set()
 
     tags_list = CustomListName("tags")
     quality_attributes = CustomListName("quality_attributes")
@@ -292,13 +301,15 @@ def _export_catalogs(
 
             for entry in session.entry_mapper.list_details():
                 entries.append(entry.to_json())
+                user_deps.add(entry.header.creator)
+                user_deps.add(entry.header.updater)
                 for tag in entry.tags:
                     _add_cl_dependency(cl_deps, tags_list, tag)
                 _add_cl_dependency(
                     cl_deps, quality_attributes, entry.quality_attribute
                 )
 
-    return output_dict, cl_deps
+    return output_dict, cl_deps, user_deps
 
 
 def _export_custom_lists(
@@ -357,12 +368,14 @@ def _export_custom_lists(
     return output
 
 
-def _export_users(user_list: set[str], user_store: UserStore) -> dict[str, Any]:
+def _export_users(
+    user_list: set[str], user_deps: set[str], user_store: UserStore
+) -> dict[str, Any]:
     """Return list of users specified in export_spec."""
     output_dict: dict[str, Any] = {}
 
     with ManagedUserSession(user_store.session()) as user_store_session:
-        for user in user_list:
+        for user in user_list | user_deps:
             output_dict[user] = user_store_session.user_mapper.read(
                 user
             ).to_json()
