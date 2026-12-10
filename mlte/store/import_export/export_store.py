@@ -301,8 +301,10 @@ def _export_catalogs(
 
             for entry in session.entry_mapper.list_details():
                 entries.append(entry.to_json())
-                user_deps.add(entry.header.creator)
-                user_deps.add(entry.header.updater)
+                if entry.header.creator:
+                    user_deps.add(entry.header.creator)
+                if entry.header.updater:
+                    user_deps.add(entry.header.updater)
                 for tag in entry.tags:
                     _add_cl_dependency(cl_deps, tags_list, tag)
                 _add_cl_dependency(
