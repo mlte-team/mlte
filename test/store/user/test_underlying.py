@@ -62,7 +62,7 @@ def test_user(store_type: StoreType, create_test_user_store) -> None:
     """An artifact store supports user operations."""
     user_store: UserStore = create_test_user_store(store_type)
 
-    test_user = build_test_user()
+    test_user = build_test_user(groups=[get_test_group()])
     email2 = "email2@server.com"
     name2 = "new name"
 
@@ -119,7 +119,7 @@ def test_user_group_change(
     """Test proper syncchronization between users and groups."""
     store: UserStore = create_test_user_store(store_type)
 
-    test_user = build_test_user()
+    test_user = build_test_user(groups=[get_test_group()])
 
     with ManagedUserSession(store.session()) as user_store:
         internal_store = get_internal_store_session(user_store, store_type)
