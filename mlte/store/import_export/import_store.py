@@ -213,18 +213,30 @@ def _import_artifacts(
                 existing_artifact_ids = set(artifact_mapper.list_all(scope))
 
                 for artifact_id, artifact in artifacts.items():
+                    artifact_model = ArtifactModel(**artifact)
                     if artifact_id not in existing_artifact_ids:
-                        artifact_mapper.create(ArtifactModel(**artifact), scope)
+                        artifact_mapper.write_artifact_with_header(
+                            model_id,
+                            version_id,
+                            artifact_model,
+                            user=artifact_model.header.creator,
+                        )
                     elif force:
-                        artifact_mapper.edit(ArtifactModel(**artifact), scope)
+                        artifact_mapper.edit(artifact_model, scope)
 
             for card_id, card in model_data[CARDS_KEY].items():
                 version_id = list(model_data[VERSIONS_KEY].keys())[0]
                 scope = (model_id, version_id)
+                card_model = ArtifactModel(**card)
                 if card_id not in artifact_mapper.list_all(scope):
-                    artifact_mapper.create(ArtifactModel(**card), scope)
+                    artifact_mapper.write_artifact_with_header(
+                        model_id,
+                        version_id,
+                        card_model,
+                        user=card_model.header.creator,
+                    )
                 elif force:
-                    artifact_mapper.edit(ArtifactModel(**card), scope)
+                    artifact_mapper.edit((card_model), scope)
 
 
 def _import_custom_lists(

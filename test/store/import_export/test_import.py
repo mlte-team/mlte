@@ -111,12 +111,17 @@ def test_import_artifacts(
     with ManagedArtifactSession(
         stores.artifact_store.session()
     ) as artifact_store_session:
-        assert card == artifact_store_session.artifact_mapper.read(
+        read_card = artifact_store_session.artifact_mapper.read(
             card.header.identifier, (model_id, version_id)
         )
-        assert evidence == artifact_store_session.artifact_mapper.read(
+        read_card.header.timestamp = -1
+        assert card == read_card
+
+        read_evidence = artifact_store_session.artifact_mapper.read(
             evidence.header.identifier, (model_id, version_id)
         )
+        read_evidence.header.timestamp = -1
+        assert evidence == read_evidence
 
 
 @pytest.mark.parametrize("store_type", list(store_types()))
