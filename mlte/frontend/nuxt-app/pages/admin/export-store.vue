@@ -143,7 +143,6 @@ const exportSpec = ref<ExportSpec>({
 });
 
 async function populateFlatData(): Promise<Record<FlatCategoryKey, string[]>> {
-  // Execute requests in parallel for maximum speed
   const [users, customLists, catalogs] = await Promise.all([
     getUserList(),
     getCustomListNames(),
@@ -153,7 +152,7 @@ async function populateFlatData(): Promise<Record<FlatCategoryKey, string[]>> {
   return {
     users: users || [],
     custom_lists: customLists || [],
-    catalogs: catalogs.map((c) => c.id),
+    catalogs: catalogs.filter((c) => c.id !== "sample").map((c) => c.id),
   };
 }
 

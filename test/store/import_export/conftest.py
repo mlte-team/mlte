@@ -1,53 +1,69 @@
 """Fixtures for store export."""
 
+from collections.abc import Iterable
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 
+from mlte.artifact.type import ArtifactType
+from mlte.custom_list.custom_list_names import CustomListName
 from mlte.store.artifact.store import ArtifactStore
 from mlte.store.catalog.catalog_group import CatalogStoreGroup
 from mlte.store.custom_list.store import CustomListStore
 from mlte.store.import_export.constants import (
+    CARDS_KEY,
     CATALOG_KEY,
     CUSTOM_LISTS_KEY,
     MODELS_KEY,
     USERS_KEY,
+    VERSIONS_KEY,
 )
 from mlte.store.import_export.export_store import ExportSpec, _export
 from mlte.store.user.store import UserStore
+from mlte.store.user.store_session import ManagedUserSession
+from mlte.user.model import RoleType, User
+from test.backend.fixture.user_generator import build_test_user
+from test.fixture.artifact import (
+    CLASSIFICATION,
+    PROBLEM_TYPE,
+    QUALITY_ATTRIBUTE,
+    ArtifactModelFactory,
+)
+
+CATALOG_TAGS = ["Computer Vision", "Image"]
+
+ARTIFACT_CL_DEPENDENCIES = {
+    CustomListName("problem_types"): {PROBLEM_TYPE},
+    CustomListName("classification"): {CLASSIFICATION},
+    CustomListName("quality_attributes"): {QUALITY_ATTRIBUTE},
+}
+CATALOG_CL_DEPENDENCIES = {
+    CustomListName.TAGS: set(CATALOG_TAGS),
+    CustomListName.QUALITY_ATTRIBUTES: {QUALITY_ATTRIBUTE},
+}
+EXPORT_USER_1 = "test_user1"
+EXPORT_USER_2 = "test_user2"
+EXPORT_USER_DEPENDENCIES = {EXPORT_USER_1, EXPORT_USER_2}
 
 ARTIFACT_EXPORT_DATA: dict[str, Any] = {
     "testModel": {
-        "0.0.1": {
-            "evidence.accuracy across gardens": {
-                "header": {
-                    "identifier": "evidence.accuracy across gardens",
-                    "type": "evidence",
-                    "timestamp": 1770690184,
-                    "creator": None,
-                    "level": "version",
-                },
-                "body": {
-                    "artifact_type": "evidence",
-                    "metadata": {
-                        "test_case_id": "accuracy across gardens",
-                        "measurement": {
-                            "measurement_class": "mlte.measurement.external_measurement.ExternalMeasurement",
-                            "output_class": "mlte.evidence.types.array.Array",
-                            "additional_data": {
-                                "function": "__main__.calculate_model_performance_acc"
-                            },
-                        },
-                    },
-                    "evidence_class": "mlte.evidence.types.array.Array",
-                    "value": {
-                        "evidence_type": "array",
-                        "data": [0.981, 0.948, 0.961],
-                    },
-                },
+        VERSIONS_KEY: {
+            "0.0.1": {
+                "evidence.accuracy across gardens": ArtifactModelFactory.make(
+                    ArtifactType.EVIDENCE,
+                    "evidence.accuracy across gardens",
+                    user=EXPORT_USER_1,
+                ).to_json()
             },
-        }
+        },
+        CARDS_KEY: {
+            "card.default": ArtifactModelFactory.make(
+                ArtifactType.NEGOTIATION_CARD,
+                "card.default",
+                user=EXPORT_USER_2,
+            ).to_json()
+        },
     }
 }
 CUSTOM_LIST_EXPORT_DATA: dict[str, Any] = {
@@ -60,29 +76,28 @@ CUSTOM_LIST_EXPORT_DATA: dict[str, Any] = {
     ]
 }
 USER_EXPORT_DATA: dict[str, Any] = {
-    "test": {
-        "username": "test",
-        "email": None,
-        "full_name": None,
-        "disabled": False,
-        "role": "admin",
-        "groups": [],
-        "hashed_password": "$2b$12$SO4mZpM8utStmh5VABacZOVQgfrzI2/aD.pszSuJYf1gypt/oo2tG",
-    },
+    EXPORT_USER_1: build_test_user(username=EXPORT_USER_1, role=RoleType.ADMIN)
+    .to_hashed_user()
+    .to_json(),
+    EXPORT_USER_2: build_test_user(
+        username=EXPORT_USER_2, role=RoleType.REGULAR
+    )
+    .to_hashed_user()
+    .to_json(),
 }
 CATALOG_EXPORT_DATA: dict[str, Any] = {
     "local": [
         {
             "header": {
                 "identifier": "example",
-                "creator": "admin",
-                "created": 1763499421,
+                "creator": EXPORT_USER_1,
+                "created": -1,
                 "updater": None,
-                "updated": 1763499421,
+                "updated": -1,
                 "catalog_id": "local",
             },
-            "tags": ["Computer Vision", "Image"],
-            "quality_attribute": "Analyzability",
+            "tags": CATALOG_TAGS,
+            "quality_attribute": QUALITY_ATTRIBUTE,
             "code": "blah",
             "description": "Check that log enteries are produced for all OOD inputs",
             "inputs": "The model log path",
@@ -103,9 +118,23 @@ def create_all_export_spec(
     user_store: UserStore,
     catalog_stores: CatalogStoreGroup,
 ) -> ExportSpec:
+    """Create an export spec to export everything."""
     return ExportSpec(
         artifact_store, user_store, catalog_stores, "*", "*", "*", "*"
     )
+
+
+def write_export_users(
+    user_store: UserStore,
+    users: Iterable[User] = [],
+) -> None:
+    """Write test users to provided user store."""
+    if not users:
+        users = [User(**user) for user in USER_EXPORT_DATA.values()]
+
+    with ManagedUserSession(user_store.session()) as user_store_session:
+        for user in users:
+            user_store_session.user_mapper.create(user)
 
 
 @pytest.fixture
@@ -113,24 +142,34 @@ def patched_export():
     """Fixture to patch export functions."""
 
     def _export_artifacts_with_fixtures(
-        export_spec: ExportSpec, artifact_store: ArtifactStore
+        selected_models: dict[str, set[str]], artifact_store: ArtifactStore
     ):
-        return ARTIFACT_EXPORT_DATA
+        return (
+            ARTIFACT_EXPORT_DATA,
+            ARTIFACT_CL_DEPENDENCIES,
+            EXPORT_USER_DEPENDENCIES,
+        )
 
     def _export_custom_lists_with_fixtures(
-        export_spec: ExportSpec, custom_list_store: CustomListStore
+        full_list_names: set[CustomListName],
+        required_entries: dict[CustomListName, set[str]],
+        custom_list_store: CustomListStore,
     ):
         return CUSTOM_LIST_EXPORT_DATA
 
     def _export_users_with_fixtures(
-        export_spec: ExportSpec, user_store: UserStore
+        user_list: set[str], user_deps: set[str], user_store: UserStore
     ):
         return USER_EXPORT_DATA
 
     def _export_catalogs_with_fixtures(
-        export_spec: ExportSpec, catalog_stores: CatalogStoreGroup
+        selected_catalogs: set[str], catalog_stores: CatalogStoreGroup
     ):
-        return CATALOG_EXPORT_DATA
+        return (
+            CATALOG_EXPORT_DATA,
+            CATALOG_CL_DEPENDENCIES,
+            EXPORT_USER_DEPENDENCIES,
+        )
 
     with (
         patch(

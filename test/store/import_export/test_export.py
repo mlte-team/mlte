@@ -8,18 +8,22 @@ from pathlib import Path
 import pytest
 
 from mlte.artifact.type import ArtifactType
+from mlte.catalog.model import CatalogEntry
 from mlte.context.model import Model, Version
 from mlte.custom_list.custom_list_names import CustomListName
 from mlte.store.artifact.store_session import ManagedArtifactSession
 from mlte.store.base import StoreType
+from mlte.store.catalog.store_session import ManagedCatalogSession
 from mlte.store.constants import LOCAL_CATALOG_STORE_ID, SAMPLE_CATALOG_STORE_ID
 from mlte.store.import_export.constants import (
+    CARDS_KEY,
     CATALOG_KEY,
     CUSTOM_LISTS_KEY,
     EXPORT_JSON_FILE,
     EXPORT_ZIP_FILE,
     MODELS_KEY,
     USERS_KEY,
+    VERSIONS_KEY,
 )
 from mlte.store.import_export.export_store import (
     ExportSpec,
@@ -34,19 +38,27 @@ from mlte.store.unified_store import UnifiedStore
 from mlte.store.user.policy import user_policy
 from mlte.store.user.store_session import ManagedUserSession
 from mlte.user.model import User, UserWithPassword
+from test.backend.fixture.user_generator import (
+    build_test_user,
+    setup_test_group,
+)
 from test.fixture.artifact import ArtifactModelFactory
 from test.store.conftest import create_test_unified_store
 from test.store.import_export.conftest import (
+    ARTIFACT_CL_DEPENDENCIES,
     ARTIFACT_EXPORT_DATA,
+    CATALOG_CL_DEPENDENCIES,
     CATALOG_EXPORT_DATA,
     CUSTOM_LIST_EXPORT_DATA,
+    EXPORT_USER_1,
+    EXPORT_USER_2,
+    EXPORT_USER_DEPENDENCIES,
     USER_EXPORT_DATA,
     create_all_export_spec,
+    write_export_users,
 )
 from test.store.user.test_underlying import (
     get_internal_store_session,
-    get_test_user,
-    setup_test_group,
 )
 from test.store.utils import store_types
 
@@ -90,7 +102,10 @@ def test_export_to_file(
 
 @pytest.mark.parametrize("store_type", list(store_types()))
 def test_export(
-    store_type: StoreType, tmp_path: Path, patched_setup_stores, patched_export
+    store_type: StoreType,
+    tmp_path: Path,
+    patched_setup_stores,
+    patched_export,
 ) -> None:
     """Tests that all exports happen together properly."""
     stores: UnifiedStore = create_test_unified_store(
@@ -127,9 +142,11 @@ def test_export_artifacts(
 
     model_id = "model0"
     version_id = "version0"
-    artifact_id = "myid"
-    artifact_type = ArtifactType.NEGOTIATION_CARD
-    artifact = ArtifactModelFactory.make(artifact_type, artifact_id)
+    card = ArtifactModelFactory.make(
+        ArtifactType.NEGOTIATION_CARD, "card.default"
+    )
+    evidence = ArtifactModelFactory.make(ArtifactType.EVIDENCE, "evidence0")
+    write_export_users(stores.user_store)
 
     with ManagedArtifactSession(
         stores.artifact_store.session()
@@ -138,51 +155,68 @@ def test_export_artifacts(
         artifact_store_session.version_mapper.create(
             Version(identifier=version_id), model_id
         )
-        written_artifact = (
-            artifact_store_session.artifact_mapper.write_artifact(
-                model_id, version_id, artifact
+        written_card = (
+            artifact_store_session.artifact_mapper.write_artifact_with_header(
+                model_id, version_id, card, user=EXPORT_USER_1
+            )
+        )
+        written_evidence = (
+            artifact_store_session.artifact_mapper.write_artifact_with_header(
+                model_id, version_id, evidence, user=EXPORT_USER_2
             )
         )
 
     all_export_spec = create_all_export_spec(
         stores.artifact_store, stores.user_store, stores.catalog_stores
     )
-    all_export = _export_artifacts(all_export_spec, stores.artifact_store)
-    assert (
-        written_artifact.header.identifier in all_export[model_id][version_id]
+    all_export, all_cl_deps, all_user_deps = _export_artifacts(
+        all_export_spec.models, stores.artifact_store
     )
     assert (
-        written_artifact.to_json()
-        == all_export[model_id][version_id][written_artifact.header.identifier]
+        all_export[model_id][CARDS_KEY][written_card.header.identifier]
+        == written_card.to_json()
     )
+    assert all_export[model_id][VERSIONS_KEY] == {
+        version_id: {
+            written_evidence.header.identifier: written_evidence.to_json()
+        }
+    }
+    for list_name, names in ARTIFACT_CL_DEPENDENCIES.items():
+        assert names <= all_cl_deps[list_name]
+    for user in all_user_deps:
+        assert user in EXPORT_USER_DEPENDENCIES
 
     partial_spec = ExportSpec(
         stores.artifact_store,
         stores.user_store,
         stores.catalog_stores,
-        {model_id: [version_id]},
+        {model_id: {version_id}},
         "*",
         "*",
         "*",
     )
-    partial_export = _export_artifacts(partial_spec, stores.artifact_store)
+    partial_export, _, _ = _export_artifacts(
+        partial_spec.models, stores.artifact_store
+    )
+    assert written_card.header.identifier in partial_export[model_id][CARDS_KEY]
     assert (
-        written_artifact.header.identifier
-        in partial_export[model_id][version_id]
+        partial_export[model_id][CARDS_KEY][written_card.header.identifier]
+        == written_card.to_json()
     )
-    assert (
-        written_artifact.to_json()
-        == partial_export[model_id][version_id][
-            written_artifact.header.identifier
-        ]
-    )
+    assert partial_export[model_id][VERSIONS_KEY] == {
+        version_id: {
+            written_evidence.header.identifier: written_evidence.to_json()
+        }
+    }
 
     none_spec = ExportSpec(
         stores.artifact_store,
         stores.user_store,
         stores.catalog_stores,
     )
-    none_export = _export_artifacts(none_spec, stores.artifact_store)
+    none_export, _, _ = _export_artifacts(
+        none_spec.models, stores.artifact_store
+    )
     assert none_export == {}
 
 
@@ -200,7 +234,9 @@ def test_export_custom_lists(
     all_export_spec = create_all_export_spec(
         stores.artifact_store, stores.user_store, stores.catalog_stores
     )
-    all_export = _export_custom_lists(all_export_spec, stores.custom_list_store)
+    all_export = _export_custom_lists(
+        all_export_spec.custom_lists, {}, stores.custom_list_store
+    )
     for name in CustomListName:
         assert name in all_export
 
@@ -209,21 +245,25 @@ def test_export_custom_lists(
         stores.user_store,
         stores.catalog_stores,
         {},
-        [CustomListName.TAGS],
-        [],
-        [],
+        {CustomListName.QUALITY_ATTRIBUTES},
+        set(),
+        set(),
     )
     partial_export = _export_custom_lists(
-        partial_spec, stores.custom_list_store
+        partial_spec.custom_lists, {}, stores.custom_list_store
     )
-    assert CustomListName.TAGS in partial_export
+    assert CustomListName.QUALITY_ATTRIBUTES in partial_export
+    assert CustomListName.QA_CATEGORIES in partial_export
+    assert CustomListName.TAGS not in partial_export
 
     none_spec = ExportSpec(
         stores.artifact_store,
         stores.user_store,
         stores.catalog_stores,
     )
-    none_export = _export_custom_lists(none_spec, stores.custom_list_store)
+    none_export = _export_custom_lists(
+        none_spec.custom_lists, {}, stores.custom_list_store
+    )
     assert none_export == {}
 
 
@@ -237,7 +277,8 @@ def test_export_users(
     stores: UnifiedStore = create_test_unified_store(
         store_type, tmp_path, patched_setup_stores
     )
-    test_user = get_test_user()
+    test_user = build_test_user()
+    write_export_users(stores.user_store)
 
     with ManagedUserSession(stores.user_store.session()) as user_store_session:
         internal_store = get_internal_store_session(
@@ -257,20 +298,22 @@ def test_export_users(
         stores.user_store,
         stores.catalog_stores,
     )
-    full_export = _export_users(all_export_spec, stores.user_store)
-    assert test_user.username in full_export
-    assert test_user == User(**full_export[test_user.username])
+    all_export = _export_users(
+        all_export_spec.users, EXPORT_USER_DEPENDENCIES, stores.user_store
+    )
+    assert test_user.username in all_export
+    assert test_user == User(**all_export[test_user.username])
 
     partial_spec = ExportSpec(
         stores.artifact_store,
         stores.user_store,
         stores.catalog_stores,
         {},
-        [],
-        [test_user.username],
-        [],
+        set(),
+        {test_user.username},
+        set(),
     )
-    partial_export = _export_users(partial_spec, stores.user_store)
+    partial_export = _export_users(partial_spec.users, set(), stores.user_store)
     assert test_user.username in partial_export
     assert test_user == User(**partial_export[test_user.username])
 
@@ -279,7 +322,7 @@ def test_export_users(
         stores.user_store,
         stores.catalog_stores,
     )
-    none_export = _export_users(none_spec, stores.user_store)
+    none_export = _export_users(none_spec.users, set(), stores.user_store)
     assert none_export == {}
 
 
@@ -291,24 +334,40 @@ def test_export_catalogs(
     stores: UnifiedStore = create_test_unified_store(
         store_type, tmp_path, patched_setup_stores
     )
+    entry = CatalogEntry(**CATALOG_EXPORT_DATA[LOCAL_CATALOG_STORE_ID][0])
+    local_catalog = stores.catalog_stores.catalogs[LOCAL_CATALOG_STORE_ID]
+    write_export_users(stores.user_store)
+    with ManagedCatalogSession(local_catalog.session()) as session:
+        session.entry_mapper.create(entry)
 
     all_export_spec = create_all_export_spec(
         stores.artifact_store, stores.user_store, stores.catalog_stores
     )
-    full_export = _export_catalogs(all_export_spec, stores.catalog_stores)
-    assert SAMPLE_CATALOG_STORE_ID in full_export
-    assert LOCAL_CATALOG_STORE_ID in full_export
+    all_export, all_cl_deps, all_user_deps = _export_catalogs(
+        all_export_spec.catalogs, stores.catalog_stores
+    )
+    assert SAMPLE_CATALOG_STORE_ID in all_export
+    assert LOCAL_CATALOG_STORE_ID in all_export
+    assert entry.header.identifier in {
+        item["header"]["identifier"]
+        for item in all_export[LOCAL_CATALOG_STORE_ID]
+    }
+    for list_name, names in CATALOG_CL_DEPENDENCIES.items():
+        assert names <= all_cl_deps[list_name]
+    assert entry.header.creator in all_user_deps
 
     partial_spec = ExportSpec(
         stores.artifact_store,
         stores.user_store,
         stores.catalog_stores,
         {},
-        [],
-        [],
-        [LOCAL_CATALOG_STORE_ID],
+        set(),
+        set(),
+        {LOCAL_CATALOG_STORE_ID},
     )
-    partial_export = _export_catalogs(partial_spec, stores.catalog_stores)
+    partial_export, _, _ = _export_catalogs(
+        partial_spec.catalogs, stores.catalog_stores
+    )
     assert SAMPLE_CATALOG_STORE_ID not in partial_export
     assert LOCAL_CATALOG_STORE_ID in partial_export
 
@@ -317,5 +376,7 @@ def test_export_catalogs(
         stores.user_store,
         stores.catalog_stores,
     )
-    none_export = _export_catalogs(none_spec, stores.catalog_stores)
+    none_export, _, _ = _export_catalogs(
+        none_spec.catalogs, stores.catalog_stores
+    )
     assert none_export == {}

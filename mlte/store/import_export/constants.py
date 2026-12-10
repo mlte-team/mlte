@@ -3,6 +3,12 @@
 MODELS_KEY = "models"
 """Key for model data in export."""
 
+VERSIONS_KEY = "versions"
+"""A key for versions in model data export."""
+
+CARDS_KEY = "cards"
+"""A key for cards in the model data export."""
+
 CUSTOM_LISTS_KEY = "custom_lists"
 """Key for custom list data in export."""
 

@@ -38,6 +38,10 @@ from mlte.suite.test_suite import TestSuite
 from mlte.validation.validator import Validator
 from test.evidence.types.helper import get_sample_evidence_metadata
 
+PROBLEM_TYPE = "Classification"
+CLASSIFICATION = "Unclassified"
+QUALITY_ATTRIBUTE = "Analyzability"
+
 
 def _random_id(length: int = 5) -> str:
     """
@@ -123,7 +127,7 @@ def _make_negotiation_card() -> NegotiationCardModel:
                     ],
                 )
             ],
-            problem_type="Classification",
+            problem_type=PROBLEM_TYPE,
             task="task",
             usage_context="usage_context",
             risks=["fp", "fn", "other"],
@@ -133,7 +137,7 @@ def _make_negotiation_card() -> NegotiationCardModel:
                 name="name",
                 description="description",
                 purpose="purpose",
-                classification="Unclassified",
+                classification=CLASSIFICATION,
                 access="access",
                 labeling_method="by hand",
                 fields=[
@@ -195,7 +199,7 @@ def _make_negotiation_card() -> NegotiationCardModel:
         ),
         system_requirements=[
             QASDescriptor(
-                quality="Fairness",
+                quality=QUALITY_ATTRIBUTE,
                 stimulus="new data arrives",
                 source="from new area",
                 environment="normal time",
@@ -203,7 +207,7 @@ def _make_negotiation_card() -> NegotiationCardModel:
                 measure="less than 1 percent difference",
             ),
             QASDescriptor(
-                quality="Fairness",
+                quality=QUALITY_ATTRIBUTE,
                 stimulus="new data arrives",
                 source="from new area",
                 environment="normal time",

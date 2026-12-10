@@ -12,11 +12,16 @@ from mlte.store.user.store import UserStore
 from mlte.store.user.store_session import ManagedUserSession, UserStoreSession
 from mlte.user.model import (
     BasicUser,
-    Group,
     MethodType,
     Permission,
     ResourceType,
     UserWithPassword,
+)
+from test.backend.fixture.user_generator import (
+    build_test_user,
+    get_test_group,
+    get_test_permissions,
+    setup_test_group,
 )
 from test.store.utils import store_types
 
@@ -26,57 +31,6 @@ TEST_MOD_ID = "mod1"
 # -----------------------------------------------------------------------------
 # Helpers
 # -----------------------------------------------------------------------------
-
-
-def get_test_user() -> UserWithPassword:
-    """Helper to get a user structure."""
-    username = "user1"
-    email = "email@server.com"
-    password = "1234"
-    test_user = UserWithPassword(
-        username=username,
-        email=email,
-        password=password,
-        groups=[get_test_group()],
-    )
-    return test_user
-
-
-def get_test_group() -> Group:
-    """Helper to get a group structure."""
-    group_name = "g1"
-    test_user = Group(name=group_name, permissions=get_default_permissions())
-    return test_user
-
-
-def setup_test_group(user_store: UserStoreSession):
-    """Helper to set up groups."""
-    user_store.group_mapper.create(get_test_group())
-
-
-def get_default_permissions() -> list[Permission]:
-    """Helper to get some of the default permissions."""
-    permissions: list[Permission] = []
-    for resource_type in ResourceType:
-        permissions.append(
-            Permission(resource_type=resource_type, method=MethodType.GET)
-        )
-    return permissions
-
-
-def get_test_permissions() -> list[Permission]:
-    """Helper to get a group structure."""
-    p1 = Permission(
-        resource_type=ResourceType.MODEL,
-        resource_id="mod1",
-        method=MethodType.GET,
-    )
-    p2 = Permission(
-        resource_type=ResourceType.MODEL,
-        resource_id="mod1",
-        method=MethodType.POST,
-    )
-    return [p1, p2]
 
 
 def get_internal_store_session(
@@ -108,7 +62,7 @@ def test_user(store_type: StoreType, create_test_user_store) -> None:
     """An artifact store supports user operations."""
     user_store: UserStore = create_test_user_store(store_type)
 
-    test_user = get_test_user()
+    test_user = build_test_user(groups=[get_test_group()])
     email2 = "email2@server.com"
     name2 = "new name"
 
@@ -165,7 +119,7 @@ def test_user_group_change(
     """Test proper syncchronization between users and groups."""
     store: UserStore = create_test_user_store(store_type)
 
-    test_user = get_test_user()
+    test_user = build_test_user(groups=[get_test_group()])
 
     with ManagedUserSession(store.session()) as user_store:
         internal_store = get_internal_store_session(user_store, store_type)
