@@ -38,6 +38,10 @@ from mlte.store.unified_store import UnifiedStore
 from mlte.store.user.policy import user_policy
 from mlte.store.user.store_session import ManagedUserSession
 from mlte.user.model import User, UserWithPassword
+from test.backend.fixture.user_generator import (
+    build_test_user,
+    setup_test_group,
+)
 from test.fixture.artifact import ArtifactModelFactory
 from test.store.conftest import create_test_unified_store
 from test.store.import_export.conftest import (
@@ -55,8 +59,6 @@ from test.store.import_export.conftest import (
 )
 from test.store.user.test_underlying import (
     get_internal_store_session,
-    get_test_user,
-    setup_test_group,
 )
 from test.store.utils import store_types
 
@@ -275,7 +277,7 @@ def test_export_users(
     stores: UnifiedStore = create_test_unified_store(
         store_type, tmp_path, patched_setup_stores
     )
-    test_user = get_test_user()
+    test_user = build_test_user()
     write_export_users(stores.user_store)
 
     with ManagedUserSession(stores.user_store.session()) as user_store_session:

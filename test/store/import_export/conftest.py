@@ -76,8 +76,14 @@ CUSTOM_LIST_EXPORT_DATA: dict[str, Any] = {
     ]
 }
 USER_EXPORT_DATA: dict[str, Any] = {
-    EXPORT_USER_1: build_test_user(username=EXPORT_USER_1, role=RoleType.ADMIN).to_hashed_user().to_json(),
-    EXPORT_USER_2: build_test_user(username=EXPORT_USER_2, role=RoleType.REGULAR).to_hashed_user().to_json()
+    EXPORT_USER_1: build_test_user(username=EXPORT_USER_1, role=RoleType.ADMIN)
+    .to_hashed_user()
+    .to_json(),
+    EXPORT_USER_2: build_test_user(
+        username=EXPORT_USER_2, role=RoleType.REGULAR
+    )
+    .to_hashed_user()
+    .to_json(),
 }
 CATALOG_EXPORT_DATA: dict[str, Any] = {
     "local": [
