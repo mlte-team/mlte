@@ -22,7 +22,8 @@ from mlte.store.import_export.constants import (
 from mlte.store.import_export.export_store import ExportSpec, _export
 from mlte.store.user.store import UserStore
 from mlte.store.user.store_session import ManagedUserSession
-from mlte.user.model import User
+from mlte.user.model import RoleType, User
+from test.backend.fixture.user_generator import build_test_user
 from test.fixture.artifact import (
     CLASSIFICATION,
     PROBLEM_TYPE,
@@ -75,24 +76,8 @@ CUSTOM_LIST_EXPORT_DATA: dict[str, Any] = {
     ]
 }
 USER_EXPORT_DATA: dict[str, Any] = {
-    EXPORT_USER_1: {
-        "username": EXPORT_USER_1,
-        "email": None,
-        "full_name": None,
-        "disabled": False,
-        "role": "admin",
-        "groups": [],
-        "hashed_password": "$2b$12$SO4mZpM8utStmh5VABacZOVQgfrzI2/aD.pszSuJYf1gypt/oo2tG",
-    },
-    EXPORT_USER_2: {
-        "username": EXPORT_USER_2,
-        "email": None,
-        "full_name": None,
-        "disabled": False,
-        "role": "regular",
-        "groups": [],
-        "hashed_password": "$2b$12$SO4mZpM8utStmh5VABacZOVQgfrzI2/aD.pszSuJYf1gypt/oo2tG",
-    },
+    EXPORT_USER_1: build_test_user(username=EXPORT_USER_1, role=RoleType.ADMIN).to_hashed_user().to_json(),
+    EXPORT_USER_2: build_test_user(username=EXPORT_USER_2, role=RoleType.REGULAR).to_hashed_user().to_json()
 }
 CATALOG_EXPORT_DATA: dict[str, Any] = {
     "local": [
@@ -133,7 +118,7 @@ def create_all_export_spec(
     )
 
 
-def create_export_users(
+def write_export_users(
     user_store: UserStore,
     users: Iterable[User] = [],
 ) -> None:

@@ -51,7 +51,7 @@ from test.store.import_export.conftest import (
     EXPORT_USER_DEPENDENCIES,
     USER_EXPORT_DATA,
     create_all_export_spec,
-    create_export_users,
+    write_export_users,
 )
 from test.store.user.test_underlying import (
     get_internal_store_session,
@@ -144,7 +144,7 @@ def test_export_artifacts(
         ArtifactType.NEGOTIATION_CARD, "card.default"
     )
     evidence = ArtifactModelFactory.make(ArtifactType.EVIDENCE, "evidence0")
-    create_export_users(stores.user_store)
+    write_export_users(stores.user_store)
 
     with ManagedArtifactSession(
         stores.artifact_store.session()
@@ -276,7 +276,7 @@ def test_export_users(
         store_type, tmp_path, patched_setup_stores
     )
     test_user = get_test_user()
-    create_export_users(stores.user_store)
+    write_export_users(stores.user_store)
 
     with ManagedUserSession(stores.user_store.session()) as user_store_session:
         internal_store = get_internal_store_session(
@@ -334,7 +334,7 @@ def test_export_catalogs(
     )
     entry = CatalogEntry(**CATALOG_EXPORT_DATA[LOCAL_CATALOG_STORE_ID][0])
     local_catalog = stores.catalog_stores.catalogs[LOCAL_CATALOG_STORE_ID]
-    create_export_users(stores.user_store)
+    write_export_users(stores.user_store)
     with ManagedCatalogSession(local_catalog.session()) as session:
         session.entry_mapper.create(entry)
 

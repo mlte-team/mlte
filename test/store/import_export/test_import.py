@@ -32,7 +32,7 @@ from test.store.import_export.conftest import (
     CATALOG_EXPORT_DATA,
     CUSTOM_LIST_EXPORT_DATA,
     USER_EXPORT_DATA,
-    create_export_users,
+    write_export_users,
 )
 from test.store.utils import store_types
 
@@ -191,7 +191,7 @@ def test_import_catalogs(
     )
     catalog_name = list(CATALOG_EXPORT_DATA)[0]
     entry = CATALOG_EXPORT_DATA[catalog_name][0]
-    create_export_users(stores.user_store)
+    write_export_users(stores.user_store)
 
     _import_catalogs(CATALOG_EXPORT_DATA, stores.catalog_stores)
 
