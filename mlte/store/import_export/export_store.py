@@ -265,21 +265,21 @@ def _export_artifacts(
 
                         _add_cl_dependency(
                             cl_deps,
-                            CustomListName("problem_types"),
+                            CustomListName.PROBLEM_TYPES,
                             artifact.body.system.problem_type,
                         )
 
                         for dataset in artifact.body.data:
                             _add_cl_dependency(
                                 cl_deps,
-                                CustomListName("classification"),
+                                CustomListName.CLASSIFICATION,
                                 dataset.classification,
                             )
 
                         for requirement in artifact.body.system_requirements:
                             _add_cl_dependency(
                                 cl_deps,
-                                CustomListName("quality_attributes"),
+                                CustomListName.QUALITY_ATTRIBUTES,
                                 requirement.quality,
                             )
                     elif artifact.body.artifact_type == ArtifactType.TEST_SUITE:
@@ -298,9 +298,6 @@ def _export_catalogs(
     cl_deps: dict[CustomListName, set[str]] = {}
     user_deps: set[str] = set()
 
-    tags_list = CustomListName("tags")
-    quality_attributes = CustomListName("quality_attributes")
-
     for catalog_name in selected_catalogs:
         with ManagedCatalogSession(
             catalog_stores.catalogs[catalog_name].session()
@@ -314,9 +311,9 @@ def _export_catalogs(
                 if entry.header.updater:
                     user_deps.add(entry.header.updater)
                 for tag in entry.tags:
-                    _add_cl_dependency(cl_deps, tags_list, tag)
+                    _add_cl_dependency(cl_deps, CustomListName.TAGS, tag)
                 _add_cl_dependency(
-                    cl_deps, quality_attributes, entry.quality_attribute
+                    cl_deps, CustomListName.QUALITY_ATTRIBUTES, entry.quality_attribute
                 )
 
     return output_dict, cl_deps, user_deps
@@ -328,12 +325,9 @@ def _export_custom_lists(
     custom_list_store: CustomListStore,
 ) -> dict[str, Any]:
     """Export full lists, required entries, and their parent categories."""
-    quality_attributes = CustomListName("quality_attributes")
-    qa_categories = CustomListName("qa_categories")
-
     list_names = full_list_names | required_entries.keys()
-    list_names.discard(qa_categories)
-    ordered_names = [*sorted(list_names, key=str), qa_categories]
+    list_names.discard(CustomListName.QA_CATEGORIES)
+    ordered_names = [*sorted(list_names, key=str), CustomListName.QA_CATEGORIES]
 
     output: dict[str, Any] = {}
     parent_names: set[str] = set()
@@ -343,7 +337,7 @@ def _export_custom_lists(
             export_full_list = list_name in full_list_names
             required_names = required_entries.get(list_name)
 
-            if list_name == qa_categories and parent_names:
+            if list_name == CustomListName.QA_CATEGORIES and parent_names:
                 required_names = parent_names | (required_names or set())
 
             if not export_full_list and required_names is None:
@@ -370,7 +364,7 @@ def _export_custom_lists(
 
             output[list_name] = entries
 
-            if list_name == quality_attributes:
+            if list_name == CustomListName.QUALITY_ATTRIBUTES:
                 parent_names = {
                     entry["parent"] for entry in entries if entry.get("parent")
                 }

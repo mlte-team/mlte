@@ -34,9 +34,9 @@ from test.fixture.artifact import (
 
 CATALOG_TAGS = ["Computer Vision", "Image"]
 ARTIFACT_CL_DEPENDENCIES = {
-    CustomListName("problem_types"): {PROBLEM_TYPE},
-    CustomListName("classification"): {CLASSIFICATION},
-    CustomListName("quality_attributes"): {QUALITY_ATTRIBUTE},
+    CustomListName.PROBLEM_TYPES: {PROBLEM_TYPE},
+    CustomListName.CLASSIFICATION: {CLASSIFICATION},
+    CustomListName.QUALITY_ATTRIBUTES: {QUALITY_ATTRIBUTE},
 }
 CATALOG_CL_DEPENDENCIES = {
     CustomListName.TAGS: set(CATALOG_TAGS),

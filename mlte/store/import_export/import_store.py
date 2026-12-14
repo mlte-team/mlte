@@ -97,9 +97,6 @@ def _custom_list_check(
     force: bool,
 ) -> None:
     """Check custom list conflicts and quality attribute parents before writing."""
-    qa_categories = CustomListName("qa_categories")
-    quality_attributes = CustomListName("quality_attributes")
-
     with ManagedCustomListSession(custom_list_store.session()) as session:
         mapper = session.custom_list_entry_mapper
         for list_name, entries in custom_list_data.items():
@@ -129,14 +126,14 @@ def _custom_list_check(
 
         attributes_with_parents = {
             entry["name"]: entry["parent"]
-            for entry in custom_list_data.get(quality_attributes, [])
+            for entry in custom_list_data.get(CustomListName.QUALITY_ATTRIBUTES, [])
             if entry.get("parent")
         }
         if attributes_with_parents:
-            available_categories = set(mapper.list_all(qa_categories))
+            available_categories = set(mapper.list_all(CustomListName.QA_CATEGORIES))
             available_categories.update(
                 entry["name"]
-                for entry in custom_list_data.get(qa_categories, [])
+                for entry in custom_list_data.get(CustomListName.QA_CATEGORIES, [])
             )
             for attribute, parent in attributes_with_parents.items():
                 if parent not in available_categories:
@@ -252,9 +249,8 @@ def _import_custom_lists(
     force: bool = False,
 ) -> None:
     """Import custom list entries, creating QA categories before attributes."""
-    qa_categories = CustomListName("qa_categories")
     list_names = sorted(
-        custom_list_data, key=lambda name: name != qa_categories
+        custom_list_data, key=lambda name: name != CustomListName.QA_CATEGORIES
     )
 
     with ManagedCustomListSession(
