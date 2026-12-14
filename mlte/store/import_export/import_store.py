@@ -4,7 +4,7 @@ import mlte.store.error as errors
 from mlte.artifact.model import ArtifactModel
 from mlte.catalog.model import CatalogEntry
 from mlte.context.model import Model, Version
-from mlte.custom_list.custom_list_names import CustomListName
+from mlte.custom_list.custom_list_names import CustomListName, CustomListParentMappings
 from mlte.custom_list.model import CustomListEntryModel
 from mlte.store.artifact.store import ArtifactStore
 from mlte.store.artifact.store_session import ManagedArtifactSession
@@ -96,55 +96,35 @@ def _custom_list_check(
     custom_list_store: CustomListStore,
     force: bool,
 ) -> None:
-    """Check custom list conflicts and quality attribute parents before writing."""
+    """Check custom list conflicts and parent references before writing."""
     with ManagedCustomListSession(custom_list_store.session()) as session:
         mapper = session.custom_list_entry_mapper
         for list_name, entries in custom_list_data.items():
-            try:
-                custom_list_name = CustomListName(list_name)
-            except ValueError as exc:
-                raise errors.ErrorNotFound(
-                    f"CustomListName {list_name} does not exist."
-                ) from exc
-
-            if force:
+            parent_list_name = CustomListParentMappings.get_parent_list_name(
+                CustomListName(list_name)
+            )
+            if parent_list_name is None:
                 continue
 
-            existing_entries = {
-                entry.name: entry.to_json()
-                for entry in mapper.list_details(custom_list_name)
-            }
-            for entry in entries:
-                name = entry["name"]
-                if name not in existing_entries:
-                    continue
-                incoming = CustomListEntryModel(**entry).to_json()
-                if incoming != existing_entries[name]:
-                    raise errors.ErrorAlreadyExists(
-                        f"Entry {name} in Custom List {list_name}"
-                    )
+            entries_with_parents = [
+                (entry["name"], entry["parent"])
+                for entry in entries
+                if entry.get("parent")
+            ]
+            if not entries_with_parents:
+                continue
 
-        attributes_with_parents = {
-            entry["name"]: entry["parent"]
-            for entry in custom_list_data.get(
-                CustomListName.QUALITY_ATTRIBUTES, []
-            )
-            if entry.get("parent")
-        }
-        if attributes_with_parents:
-            available_categories = set(
-                mapper.list_all(CustomListName.QA_CATEGORIES)
-            )
-            available_categories.update(
+            available_parents = set(mapper.list_all(parent_list_name))
+            available_parents.update(
                 entry["name"]
-                for entry in custom_list_data.get(
-                    CustomListName.QA_CATEGORIES, []
-                )
+                for entry in custom_list_data.get(parent_list_name.value, [])
             )
-            for attribute, parent in attributes_with_parents.items():
-                if parent not in available_categories:
+
+            for name, parent in entries_with_parents:
+                if parent not in available_parents:
                     raise errors.ErrorNotFound(
-                        f"QA category {parent} for quality attribute {attribute}"
+                        f"Parent {parent!r} in Custom List {parent_list_name} "
+                        f"for entry {name!r} in Custom List {list_name}"
                     )
 
 
