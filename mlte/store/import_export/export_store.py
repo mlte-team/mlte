@@ -196,29 +196,31 @@ def _export(
         CATALOG_KEY: {},
     }
 
+    # Read items to be exported and handle dependencies
     cl_deps: dict[CustomListName, set[str]] = {}
     user_deps: set[str] = set()
 
-    # Read items to be exported and handle dependencies
+    # Artifacts have custom list (problem_type, classification, quality_attributes) and user depndencies, so grab and updates sets
     artifact_export, artifact_cl_deps, artifact_user_deps = _export_artifacts(
         export_spec.models, artifact_store
     )
     export_dict[MODELS_KEY] = artifact_export
-    for list_name, names in artifact_cl_deps.items():
-        cl_deps.setdefault(list_name, set()).update(names)
+    _add_all_cl_dependencies(cl_deps, artifact_cl_deps)
     user_deps = user_deps | artifact_user_deps
 
+    # Catlog entries have custom list (quality_attributes) and user depndencies, so grab and updates sets
     catalog_export, catalog_cl_deps, catalog_user_deps = _export_catalogs(
         export_spec.catalogs, catalog_stores
     )
     export_dict[CATALOG_KEY] = catalog_export
-    for list_name, names in catalog_cl_deps.items():
-        cl_deps.setdefault(list_name, set()).update(names)
+    _add_all_cl_dependencies(cl_deps, catalog_cl_deps)
     user_deps = user_deps | catalog_user_deps
 
+    # Custom lists have no dependencies, but they need to export the spec and artifact + catlog deps
     export_dict[CUSTOM_LISTS_KEY] = _export_custom_lists(
         export_spec.custom_lists, cl_deps, custom_list_store
     )
+    # Users have no dependencies, but they need to export the spec and artifact + catalog deps
     export_dict[USERS_KEY] = _export_users(
         export_spec.users, user_deps, user_store
     )
@@ -250,6 +252,8 @@ def _export_artifacts(
                     if artifact.header.creator:
                         user_deps.add(str(artifact.header.creator))
 
+                    # Negotiation cards have custom list dependencies, so they must be handled separately.
+                    # All model cards will be returned in each version, so cards list is tracked to not process them repeatedly
                     if (
                         artifact.body.artifact_type
                         == ArtifactType.NEGOTIATION_CARD
@@ -393,3 +397,12 @@ def _add_cl_dependency(
     """Add one referenced entry to its custom list."""
     if entry_name:
         dependencies.setdefault(list_name, set()).add(entry_name)
+
+
+def _add_all_cl_dependencies(
+    cur_dependencies: dict[CustomListName, set[str]],
+    new_dependencies: dict[CustomListName, set[str]],
+) -> None:
+    """Add all referenced entries to custom list deps."""
+    for list_name, names in new_dependencies.items():
+        cur_dependencies.setdefault(list_name, set()).update(names)
