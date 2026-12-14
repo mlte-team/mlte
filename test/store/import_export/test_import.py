@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from mlte.artifact.model import ArtifactModel
 import mlte.store.error as errors
 from mlte.artifact.type import ArtifactType
 from mlte.catalog.model import CatalogEntry
@@ -14,6 +15,7 @@ from mlte.store.custom_list.store_session import ManagedCustomListSession
 from mlte.store.import_export.constants import (
     CARDS_KEY,
     MODELS_KEY,
+    SUITES_KEY,
     VERSIONS_KEY,
 )
 from mlte.store.import_export.import_store import (
@@ -29,8 +31,14 @@ from test.fixture.artifact import ArtifactModelFactory
 from test.store.conftest import create_test_unified_store
 from test.store.import_export.conftest import (
     ALL_EXPORT_DATA,
+    ARTIFACT_EXPORT_DATA,
     CATALOG_EXPORT_DATA,
     CUSTOM_LIST_EXPORT_DATA,
+    EXPORT_CARD_ID,
+    EXPORT_EVIDENCE_ID,
+    EXPORT_MODEL_ID,
+    EXPORT_SUITE_ID,
+    EXPORT_VERSION_ID,
     USER_EXPORT_DATA,
     write_export_users,
 )
@@ -86,17 +94,19 @@ def test_import_artifacts(
         store_type, tmp_path, patched_setup_stores
     )
 
-    model_id = "model0"
-    version_id = "version0"
-    card = ArtifactModelFactory.make(ArtifactType.NEGOTIATION_CARD, "myid")
-    evidence = ArtifactModelFactory.make(ArtifactType.EVIDENCE, "evidence0")
+    EXPORT_MODEL_ID
+    EXPORT_VERSION_ID
+    card = ARTIFACT_EXPORT_DATA[EXPORT_MODEL_ID][CARDS_KEY][EXPORT_CARD_ID]
+    suite = ARTIFACT_EXPORT_DATA[EXPORT_MODEL_ID][SUITES_KEY][EXPORT_SUITE_ID]
+    evidence = ARTIFACT_EXPORT_DATA[EXPORT_MODEL_ID][VERSIONS_KEY][EXPORT_VERSION_ID][EXPORT_EVIDENCE_ID]
     import_data = {
         MODELS_KEY: {
-            model_id: {
+            EXPORT_MODEL_ID: {
                 VERSIONS_KEY: {
-                    version_id: {evidence.header.identifier: evidence.to_json()}
+                    EXPORT_VERSION_ID: {evidence["header"]["identifier"]: evidence}
                 },
-                CARDS_KEY: {card.header.identifier: card.to_json()},
+                CARDS_KEY: {card["header"]["identifier"]: card},
+                SUITES_KEY: {suite["header"]["identifier"]: suite},
             }
         }
     }
@@ -113,16 +123,22 @@ def test_import_artifacts(
         stores.artifact_store.session()
     ) as artifact_store_session:
         read_card = artifact_store_session.artifact_mapper.read(
-            card.header.identifier, (model_id, version_id)
+            card["header"]["identifier"], (EXPORT_MODEL_ID, EXPORT_VERSION_ID)
         )
         read_card.header.timestamp = -1
-        assert card == read_card
+        assert ArtifactModel(**card) == read_card
+
+        read_suite = artifact_store_session.artifact_mapper.read(
+            suite["header"]["identifier"], (EXPORT_MODEL_ID, EXPORT_VERSION_ID)
+        )
+        read_suite.header.timestamp = -1
+        assert ArtifactModel(**suite) == read_suite
 
         read_evidence = artifact_store_session.artifact_mapper.read(
-            evidence.header.identifier, (model_id, version_id)
+            evidence["header"]["identifier"], (EXPORT_MODEL_ID, EXPORT_VERSION_ID)
         )
         read_evidence.header.timestamp = -1
-        assert evidence == read_evidence
+        assert ArtifactModel(**evidence) == read_evidence
 
 
 @pytest.mark.parametrize("store_type", list(store_types()))

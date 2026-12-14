@@ -17,6 +17,7 @@ from mlte.store.import_export.constants import (
     CATALOG_KEY,
     CUSTOM_LISTS_KEY,
     MODELS_KEY,
+    SUITES_KEY,
     USERS_KEY,
     VERSIONS_KEY,
 )
@@ -224,19 +225,25 @@ def _import_artifacts(
                     elif force:
                         artifact_mapper.edit(artifact_model, scope)
 
-            for card_id, card in model_data[CARDS_KEY].items():
-                version_id = list(model_data[VERSIONS_KEY].keys())[0]
-                scope = (model_id, version_id)
-                card_model = ArtifactModel(**card)
-                if card_id not in artifact_mapper.list_all(scope):
-                    artifact_mapper.write_artifact_with_header(
-                        model_id,
-                        version_id,
-                        card_model,
-                        user=card_model.header.creator,
-                    )
-                elif force:
-                    artifact_mapper.edit((card_model), scope)
+            version_id = list(model_data[VERSIONS_KEY].keys())[0]
+            scope = (model_id, version_id)
+            for key in (CARDS_KEY, SUITES_KEY):
+                artifacts = model_data.get(key, {})
+                if not artifacts:
+                    continue
+
+                for artifact_id, artifact in model_data[key].items():
+                    artifact = ArtifactModel(**artifact)
+                    if artifact_id not in artifact_mapper.list_all(scope):
+                        artifact_mapper.write_artifact_with_header(
+                            model_id,
+                            version_id,
+                            artifact,
+                            user=artifact.header.creator,
+                        )
+                    elif force:
+                        artifact_mapper.edit((artifact), scope)
+
 
 
 def _import_custom_lists(

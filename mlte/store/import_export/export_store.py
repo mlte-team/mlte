@@ -21,6 +21,7 @@ from mlte.store.import_export.constants import (
     EXPORT_JSON_FILE,
     EXPORT_ZIP_FILE,
     MODELS_KEY,
+    SUITES_KEY,
     USERS_KEY,
     VERSIONS_KEY,
 )
@@ -240,7 +241,8 @@ def _export_artifacts(
         for model_id, version_ids in selected_models.items():
             versions: dict[str, dict[str, Any]] = {}
             cards: dict[str, Any] = {}
-            output[model_id] = {VERSIONS_KEY: versions, CARDS_KEY: cards}
+            suites: dict[str, Any] = {}
+            output[model_id] = {VERSIONS_KEY: versions, CARDS_KEY: cards, SUITES_KEY: suites}
 
             for version_id in version_ids:
                 scope = (model_id, version_id)
@@ -280,6 +282,8 @@ def _export_artifacts(
                                 CustomListName("quality_attributes"),
                                 requirement.quality,
                             )
+                    elif artifact.body.artifact_type == ArtifactType.TEST_SUITE:
+                        suites[artifact_id] = artifact.to_json()
                     else:
                         version_artifacts[artifact_id] = artifact.to_json()
 

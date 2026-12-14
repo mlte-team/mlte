@@ -16,6 +16,7 @@ from mlte.store.import_export.constants import (
     CATALOG_KEY,
     CUSTOM_LISTS_KEY,
     MODELS_KEY,
+    SUITES_KEY,
     USERS_KEY,
     VERSIONS_KEY,
 )
@@ -32,7 +33,6 @@ from test.fixture.artifact import (
 )
 
 CATALOG_TAGS = ["Computer Vision", "Image"]
-
 ARTIFACT_CL_DEPENDENCIES = {
     CustomListName("problem_types"): {PROBLEM_TYPE},
     CustomListName("classification"): {CLASSIFICATION},
@@ -46,24 +46,36 @@ EXPORT_USER_1 = "test_user1"
 EXPORT_USER_2 = "test_user2"
 EXPORT_USER_DEPENDENCIES = {EXPORT_USER_1, EXPORT_USER_2}
 
+EXPORT_MODEL_ID = "testModel"
+EXPORT_VERSION_ID = "0.0.1"
+EXPORT_EVIDENCE_ID = "evidence.accuracy across gardens"
+EXPORT_CARD_ID = "card.default"
+EXPORT_SUITE_ID = "suite.default"
 ARTIFACT_EXPORT_DATA: dict[str, Any] = {
-    "testModel": {
+    EXPORT_MODEL_ID: {
         VERSIONS_KEY: {
-            "0.0.1": {
-                "evidence.accuracy across gardens": ArtifactModelFactory.make(
+            EXPORT_VERSION_ID: {
+                EXPORT_EVIDENCE_ID: ArtifactModelFactory.make(
                     ArtifactType.EVIDENCE,
-                    "evidence.accuracy across gardens",
+                    EXPORT_EVIDENCE_ID,
                     user=EXPORT_USER_1,
                 ).to_json()
             },
         },
         CARDS_KEY: {
-            "card.default": ArtifactModelFactory.make(
+            EXPORT_CARD_ID: ArtifactModelFactory.make(
                 ArtifactType.NEGOTIATION_CARD,
-                "card.default",
+                EXPORT_CARD_ID,
                 user=EXPORT_USER_2,
             ).to_json()
         },
+        SUITES_KEY: {
+            EXPORT_SUITE_ID: ArtifactModelFactory.make(
+                ArtifactType.TEST_SUITE,
+                EXPORT_SUITE_ID,
+                user=EXPORT_USER_1
+            ).to_json()
+        }
     }
 }
 CUSTOM_LIST_EXPORT_DATA: dict[str, Any] = {

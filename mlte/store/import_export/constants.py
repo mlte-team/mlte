@@ -9,6 +9,9 @@ VERSIONS_KEY = "versions"
 CARDS_KEY = "cards"
 """A key for cards in the model data export."""
 
+SUITES_KEY = "test_suites"
+"""A key for test suites in the model data export."""
+
 CUSTOM_LISTS_KEY = "custom_lists"
 """Key for custom list data in export."""
 
