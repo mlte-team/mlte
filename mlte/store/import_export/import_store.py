@@ -4,7 +4,10 @@ import mlte.store.error as errors
 from mlte.artifact.model import ArtifactModel
 from mlte.catalog.model import CatalogEntry
 from mlte.context.model import Model, Version
-from mlte.custom_list.custom_list_names import CustomListName, CustomListParentMappings
+from mlte.custom_list.custom_list_names import (
+    CustomListName,
+    CustomListParentMappings,
+)
 from mlte.custom_list.model import CustomListEntryModel
 from mlte.store.artifact.store import ArtifactStore
 from mlte.store.artifact.store_session import ManagedArtifactSession
@@ -177,7 +180,7 @@ def _import_artifacts(
 
                 # Manually create the model policy for the created model as it doesn't happen through
                 # the mapper. It is created with admin to avoid any permission issues, and the creator
-                # of the policy should be inconsequential. 
+                # of the policy should be inconsequential.
                 with ManagedUserSession(
                     user_store.session()
                 ) as user_store_session:
