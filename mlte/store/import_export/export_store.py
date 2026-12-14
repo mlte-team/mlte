@@ -350,7 +350,7 @@ def _export_custom_lists(
 
             entries = [
                 entry.to_json()
-                for entry in session.custom_list_entry_mapper.list_details(list_name)
+                for entry in session.custom_list_entry_mapper.list_details(CustomListName(list_name))
             ]
 
             if not export_full_list and required_names is not None:
