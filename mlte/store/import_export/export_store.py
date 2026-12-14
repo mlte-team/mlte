@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from mlte.artifact.type import ArtifactType
-from mlte.custom_list.custom_list_names import CustomListName
+from mlte.custom_list.custom_list_names import CustomListName, CustomListParentMappings
 from mlte.store.artifact.store import ArtifactStore
 from mlte.store.artifact.store_session import ManagedArtifactSession
 from mlte.store.catalog.catalog_group import CatalogStoreGroup
@@ -320,41 +320,42 @@ def _export_catalogs(
 
 
 def _export_custom_lists(
-    full_list_names: set[CustomListName],
+    required_lists: set[CustomListName],
     required_entries: dict[CustomListName, set[str]],
     custom_list_store: CustomListStore,
 ) -> dict[str, Any]:
-    """Export full lists, required entries, and their parent categories."""
-    list_names = full_list_names | required_entries.keys()
-    list_names.discard(CustomListName.QA_CATEGORIES)
-    ordered_names = [*sorted(list_names, key=str), CustomListName.QA_CATEGORIES]
+    """Export full lists, required entries, and their parents."""
+    required_entry_copy = required_entries.copy()
+    requested_lists = required_lists | required_entry_copy.keys()
+
+    child_to_parent = {}
+    for list_name in requested_lists:
+        parent_list = CustomListParentMappings.get_parent_list_name(list_name)
+        if parent_list is not None:
+            child_to_parent[list_name] = parent_list
+
+    child_lists = set(child_to_parent)
+    parent_lists = set(child_to_parent.values())
+    remaining_lists = (requested_lists | parent_lists) - child_lists
+
+    ordered_names = sorted(child_lists, key=str) + sorted(remaining_lists, key=str)
 
     output: dict[str, Any] = {}
-    parent_names: set[str] = set()
-
     with ManagedCustomListSession(custom_list_store.session()) as session:
         for list_name in ordered_names:
-            export_full_list = list_name in full_list_names
-            required_names = required_entries.get(list_name)
-
-            if list_name == CustomListName.QA_CATEGORIES and parent_names:
-                required_names = parent_names | (required_names or set())
-
+            export_full_list = list_name in required_lists
+            required_names = required_entry_copy.get(list_name)
             if not export_full_list and required_names is None:
                 continue
 
             entries = [
                 entry.to_json()
-                for entry in session.custom_list_entry_mapper.list_details(
-                    list_name
-                )
+                for entry in session.custom_list_entry_mapper.list_details(list_name)
             ]
 
             if not export_full_list and required_names is not None:
                 entries = [
-                    entry
-                    for entry in entries
-                    if entry["name"] in required_names
+                    entry for entry in entries if entry["name"] in required_names
                 ]
                 missing = required_names - {entry["name"] for entry in entries}
                 if missing:
@@ -364,10 +365,15 @@ def _export_custom_lists(
 
             output[list_name] = entries
 
-            if list_name == CustomListName.QUALITY_ATTRIBUTES:
+            parent_list = child_to_parent.get(list_name)
+            if parent_list is not None:
                 parent_names = {
                     entry["parent"] for entry in entries if entry.get("parent")
                 }
+                if parent_names:
+                    required_entry_copy[parent_list] = (
+                        required_entry_copy.get(parent_list, set()) | parent_names
+                    )
 
     return output
 
