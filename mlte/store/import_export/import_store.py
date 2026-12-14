@@ -175,6 +175,9 @@ def _import_artifacts(
                     Model(identifier=model_id)
                 )
 
+                # Manually create the model policy for the created model as it doesn't happen through
+                # the mapper. It is created with admin to avoid any permission issues, and the creator
+                # of the policy should be inconsequential. 
                 with ManagedUserSession(
                     user_store.session()
                 ) as user_store_session:
@@ -208,6 +211,8 @@ def _import_artifacts(
                     elif force:
                         artifact_mapper.edit(artifact_model, scope)
 
+            # Cards and suites live at the mode level, not the version level so they must be imported separately
+            # A version is still required to import them, so create a scope then import them
             version_id = list(model_data[VERSIONS_KEY].keys())[0]
             scope = (model_id, version_id)
             for key in (CARDS_KEY, SUITES_KEY):

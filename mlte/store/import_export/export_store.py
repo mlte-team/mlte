@@ -311,6 +311,7 @@ def _export_catalogs(
         ) as session:
             entries = output_dict[catalog_name] = []
 
+            # Catalogs depend on users in header.creator and header.updater, grab those deps and return them
             for entry in session.entry_mapper.list_details():
                 entries.append(entry.to_json())
                 if entry.header.creator:
