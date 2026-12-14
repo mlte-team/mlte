@@ -126,14 +126,20 @@ def _custom_list_check(
 
         attributes_with_parents = {
             entry["name"]: entry["parent"]
-            for entry in custom_list_data.get(CustomListName.QUALITY_ATTRIBUTES, [])
+            for entry in custom_list_data.get(
+                CustomListName.QUALITY_ATTRIBUTES, []
+            )
             if entry.get("parent")
         }
         if attributes_with_parents:
-            available_categories = set(mapper.list_all(CustomListName.QA_CATEGORIES))
+            available_categories = set(
+                mapper.list_all(CustomListName.QA_CATEGORIES)
+            )
             available_categories.update(
                 entry["name"]
-                for entry in custom_list_data.get(CustomListName.QA_CATEGORIES, [])
+                for entry in custom_list_data.get(
+                    CustomListName.QA_CATEGORIES, []
+                )
             )
             for attribute, parent in attributes_with_parents.items():
                 if parent not in available_categories:
@@ -240,7 +246,6 @@ def _import_artifacts(
                         )
                     elif force:
                         artifact_mapper.edit((artifact), scope)
-
 
 
 def _import_custom_lists(

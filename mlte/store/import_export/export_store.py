@@ -7,7 +7,10 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from mlte.artifact.type import ArtifactType
-from mlte.custom_list.custom_list_names import CustomListName, CustomListParentMappings
+from mlte.custom_list.custom_list_names import (
+    CustomListName,
+    CustomListParentMappings,
+)
 from mlte.store.artifact.store import ArtifactStore
 from mlte.store.artifact.store_session import ManagedArtifactSession
 from mlte.store.catalog.catalog_group import CatalogStoreGroup
@@ -242,7 +245,11 @@ def _export_artifacts(
             versions: dict[str, dict[str, Any]] = {}
             cards: dict[str, Any] = {}
             suites: dict[str, Any] = {}
-            output[model_id] = {VERSIONS_KEY: versions, CARDS_KEY: cards, SUITES_KEY: suites}
+            output[model_id] = {
+                VERSIONS_KEY: versions,
+                CARDS_KEY: cards,
+                SUITES_KEY: suites,
+            }
 
             for version_id in version_ids:
                 scope = (model_id, version_id)
@@ -313,7 +320,9 @@ def _export_catalogs(
                 for tag in entry.tags:
                     _add_cl_dependency(cl_deps, CustomListName.TAGS, tag)
                 _add_cl_dependency(
-                    cl_deps, CustomListName.QUALITY_ATTRIBUTES, entry.quality_attribute
+                    cl_deps,
+                    CustomListName.QUALITY_ATTRIBUTES,
+                    entry.quality_attribute,
                 )
 
     return output_dict, cl_deps, user_deps
@@ -338,7 +347,9 @@ def _export_custom_lists(
     parent_lists = set(child_to_parent.values())
     remaining_lists = (requested_lists | parent_lists) - child_lists
 
-    ordered_names = sorted(child_lists, key=str) + sorted(remaining_lists, key=str)
+    ordered_names = sorted(child_lists, key=str) + sorted(
+        remaining_lists, key=str
+    )
 
     output: dict[str, Any] = {}
     with ManagedCustomListSession(custom_list_store.session()) as session:
@@ -350,12 +361,16 @@ def _export_custom_lists(
 
             entries = [
                 entry.to_json()
-                for entry in session.custom_list_entry_mapper.list_details(CustomListName(list_name))
+                for entry in session.custom_list_entry_mapper.list_details(
+                    CustomListName(list_name)
+                )
             ]
 
             if not export_full_list and required_names is not None:
                 entries = [
-                    entry for entry in entries if entry["name"] in required_names
+                    entry
+                    for entry in entries
+                    if entry["name"] in required_names
                 ]
                 missing = required_names - {entry["name"] for entry in entries}
                 if missing:
@@ -372,7 +387,8 @@ def _export_custom_lists(
                 }
                 if parent_names:
                     required_entry_copy[parent_list] = (
-                        required_entry_copy.get(parent_list, set()) | parent_names
+                        required_entry_copy.get(parent_list, set())
+                        | parent_names
                     )
 
     return output

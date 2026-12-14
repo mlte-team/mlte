@@ -71,11 +71,9 @@ ARTIFACT_EXPORT_DATA: dict[str, Any] = {
         },
         SUITES_KEY: {
             EXPORT_SUITE_ID: ArtifactModelFactory.make(
-                ArtifactType.TEST_SUITE,
-                EXPORT_SUITE_ID,
-                user=EXPORT_USER_1
+                ArtifactType.TEST_SUITE, EXPORT_SUITE_ID, user=EXPORT_USER_1
             ).to_json()
-        }
+        },
     }
 }
 CUSTOM_LIST_EXPORT_DATA: dict[str, Any] = {

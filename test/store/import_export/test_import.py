@@ -2,9 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from mlte.artifact.model import ArtifactModel
 import mlte.store.error as errors
-from mlte.artifact.type import ArtifactType
+from mlte.artifact.model import ArtifactModel
 from mlte.catalog.model import CatalogEntry
 from mlte.custom_list.custom_list_names import CustomListName
 from mlte.custom_list.model import CustomListEntryModel
@@ -27,7 +26,6 @@ from mlte.store.import_export.import_store import (
 from mlte.store.unified_store import UnifiedStore
 from mlte.store.user.store_session import ManagedUserSession
 from mlte.user.model import User
-from test.fixture.artifact import ArtifactModelFactory
 from test.store.conftest import create_test_unified_store
 from test.store.import_export.conftest import (
     ALL_EXPORT_DATA,
@@ -94,16 +92,18 @@ def test_import_artifacts(
         store_type, tmp_path, patched_setup_stores
     )
 
-    EXPORT_MODEL_ID
-    EXPORT_VERSION_ID
     card = ARTIFACT_EXPORT_DATA[EXPORT_MODEL_ID][CARDS_KEY][EXPORT_CARD_ID]
     suite = ARTIFACT_EXPORT_DATA[EXPORT_MODEL_ID][SUITES_KEY][EXPORT_SUITE_ID]
-    evidence = ARTIFACT_EXPORT_DATA[EXPORT_MODEL_ID][VERSIONS_KEY][EXPORT_VERSION_ID][EXPORT_EVIDENCE_ID]
+    evidence = ARTIFACT_EXPORT_DATA[EXPORT_MODEL_ID][VERSIONS_KEY][
+        EXPORT_VERSION_ID
+    ][EXPORT_EVIDENCE_ID]
     import_data = {
         MODELS_KEY: {
             EXPORT_MODEL_ID: {
                 VERSIONS_KEY: {
-                    EXPORT_VERSION_ID: {evidence["header"]["identifier"]: evidence}
+                    EXPORT_VERSION_ID: {
+                        evidence["header"]["identifier"]: evidence
+                    }
                 },
                 CARDS_KEY: {card["header"]["identifier"]: card},
                 SUITES_KEY: {suite["header"]["identifier"]: suite},
@@ -135,7 +135,8 @@ def test_import_artifacts(
         assert ArtifactModel(**suite) == read_suite
 
         read_evidence = artifact_store_session.artifact_mapper.read(
-            evidence["header"]["identifier"], (EXPORT_MODEL_ID, EXPORT_VERSION_ID)
+            evidence["header"]["identifier"],
+            (EXPORT_MODEL_ID, EXPORT_VERSION_ID),
         )
         read_evidence.header.timestamp = -1
         assert ArtifactModel(**evidence) == read_evidence
