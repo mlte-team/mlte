@@ -19,6 +19,10 @@ class TokenClient:
     _token_expires_at: float = 0.0
     _token_lock = asyncio.Lock()
 
+    user: str | None = None
+    password: str | None = None
+    backend_url: str = ""
+
     def set_properties(
         self, user: str | None, password: str | None, backend_url: str
     ):

@@ -84,4 +84,6 @@ def test_main_passes_settings_to_run(monkeypatch: pytest.MonkeyPatch) -> None:
         exit_code = mcp_main.main()
 
     assert exit_code == mcp_main.EXIT_SUCCESS
-    mock_run.assert_called_once_with("0.0.0.0", 9000, "http://backend:8080")
+    mock_run.assert_called_once_with(
+        "0.0.0.0", 9000, "http://backend:8080", None, None
+    )

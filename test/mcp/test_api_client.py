@@ -17,9 +17,11 @@ def reset_token_cache():
     """Reset the module-level token cache before and after every test."""
     token_client._cached_token = None
     token_client._token_expires_at = 0.0
+    token_client.set_properties(None, None, "")
     yield
     token_client._cached_token = None
     token_client._token_expires_at = 0.0
+    token_client.set_properties(None, None, "")
 
 
 def _make_mock_token_response(
@@ -37,16 +39,29 @@ def _make_mock_token_response(
     return response
 
 
-# --- Tests for _get_service_token ---
+def _set_test_settings(monkeypatch: pytest.MonkeyPatch):
+    """Set common test settings, as well as token info based on those settings."""
+    monkeypatch.setattr(settings, "BACKEND_URI", "http://test-backend:8000")
+    monkeypatch.setattr(settings, "MCP_API_USER", "svc_user")
+    monkeypatch.setattr(settings, "MCP_API_PASSWORD", SecretStr("svc_pass"))
+
+    token_client.set_properties(
+        settings.MCP_API_USER,
+        settings.MCP_API_PASSWORD.get_secret_value()
+        if settings.MCP_API_PASSWORD
+        else None,
+        settings.BACKEND_URI,
+    )
+
+
+# --- Tests for get_service_token ---
 
 
 def test_get_service_token_fetches_and_caches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Fetches a new token via OAuth2 password grant and caches it."""
-    monkeypatch.setattr(settings, "BACKEND_URI", "http://test-backend:8000")
-    monkeypatch.setattr(settings, "MCP_API_USER", "svc_user")
-    monkeypatch.setattr(settings, "MCP_API_PASSWORD", SecretStr("svc_pass"))
+    _set_test_settings(monkeypatch)
 
     mock_http = AsyncMock()
     mock_http.post.return_value = _make_mock_token_response(
@@ -76,8 +91,7 @@ def test_get_service_token_refreshes_near_expiry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Refreshes the token when remaining lifetime is under the 30-second buffer."""
-    monkeypatch.setattr(settings, "MCP_API_USER", "svc_user")
-    monkeypatch.setattr(settings, "MCP_API_PASSWORD", SecretStr("svc_pass"))
+    _set_test_settings(monkeypatch)
 
     api_client.token_client._cached_token = "expiring-token"
     api_client.token_client._token_expires_at = time.time() + 10
@@ -100,8 +114,7 @@ def test_get_service_token_concurrent_calls_single_fetch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Ensures asyncio.Lock prevents duplicate token requests under concurrency."""
-    monkeypatch.setattr(settings, "MCP_API_USER", "svc_user")
-    monkeypatch.setattr(settings, "MCP_API_PASSWORD", SecretStr("svc_pass"))
+    _set_test_settings(monkeypatch)
 
     async def slow_post(*args, **kwargs):
         await asyncio.sleep(0.02)
@@ -137,7 +150,7 @@ def test_get_backend_client_forwards_incoming_header_without_service_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Forwards incoming Authorization header and skips service token lookup."""
-    monkeypatch.setattr(settings, "BACKEND_URI", "http://test-backend:8000")
+    _set_test_settings(monkeypatch)
 
     mock_request = MagicMock()
     mock_request.headers = {"authorization": "Bearer user-incoming-token"}
@@ -149,7 +162,9 @@ def test_get_backend_client_forwards_incoming_header_without_service_call(
                 api_client, "get_http_request", return_value=mock_request
             ),
             patch.object(
-                api_client, "_get_service_token", new=mock_service_token
+                api_client.token_client,
+                "get_service_token",
+                new=mock_service_token,
             ),
         ):
             client = await api_client.get_backend_client()
@@ -168,7 +183,7 @@ def test_get_backend_client_get_token_when_header_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Uses service token when HTTP request has no Authorization header."""
-    monkeypatch.setattr(settings, "BACKEND_URI", "http://test-backend:8000")
+    _set_test_settings(monkeypatch)
 
     mock_request = MagicMock()
     mock_request.headers = {}
@@ -179,8 +194,8 @@ def test_get_backend_client_get_token_when_header_missing(
                 api_client, "get_http_request", return_value=mock_request
             ),
             patch.object(
-                api_client,
-                "_get_service_token",
+                api_client.token_client,
+                "get_service_token",
                 new=AsyncMock(return_value="svc-token"),
             ),
         ):

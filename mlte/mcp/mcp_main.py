@@ -2,6 +2,9 @@
 
 Runs an independent HTTP/SSE server that captures incoming client auth tokens
 and provides a structure for forwarding them to the core MLTE API.
+
+Can be tested through fastmcp client, with a command like this one:
+    uv run fastmcp list http://localhost:8090/ --auth none
 """
 
 import logging
