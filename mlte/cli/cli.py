@@ -7,13 +7,7 @@ import sys
 import traceback
 from importlib.metadata import PackageNotFoundError, version
 
-import mlte.backend.main as backend
-import mlte.frontend as frontend
-import mlte.mcp.mcp_main as mcp
 from mlte._private.fixed_json import json
-from mlte.backend.core.config import settings as backend_settings
-from mlte.frontend.config import settings as frontend_settings
-from mlte.mcp.config import settings as mcp_settings
 
 # CLI exit codes
 EXIT_SUCCESS = 0
@@ -25,8 +19,9 @@ _PROGRAM_NAME = "mlte"
 # The name of the package.
 _PACKAGE_NAME = "mlte"
 
+
 # -----------------------------------------------------------------------------
-# Parsing Setup
+# Version Command
 # -----------------------------------------------------------------------------
 
 
@@ -35,7 +30,59 @@ def _get_version() -> str:
     try:
         return version(_PACKAGE_NAME)
     except PackageNotFoundError:
-        return "<mlte is not installed as a package.>"
+        return f"<{_PACKAGE_NAME} is not installed as a package.>"
+
+
+# -----------------------------------------------------------------------------
+# Lazy runners (only import optional dependencies when invoked)
+# -----------------------------------------------------------------------------
+
+
+def _run_backend(**kwargs) -> int:
+    try:
+        import mlte.backend.main as backend
+    except ImportError as exc:
+        print(
+            f"Backend dependencies are not installed ({exc}). "
+            "Install them with: pip install 'mlte[backend]'",
+            file=sys.stderr,
+        )
+        return EXIT_FAILURE
+
+    return backend.run(**kwargs)
+
+
+def _run_frontend(**kwargs) -> int:
+    try:
+        import mlte.frontend as frontend
+    except ImportError as exc:
+        print(
+            f"Frontend dependencies are not installed ({exc}). "
+            "Install them with: pip install 'mlte[frontend]'",
+            file=sys.stderr,
+        )
+        return EXIT_FAILURE
+
+    return frontend.run_frontend(**kwargs)
+
+
+def _run_mcp(**kwargs) -> int:
+    try:
+        import mlte.mcp.mcp_main as mcp
+    except ImportError as exc:
+        print(
+            f"MCP dependencies are not installed ({exc}). "
+            "Install them with: pip install 'mlte[mcp]'",
+            file=sys.stderr,
+        )
+        return EXIT_FAILURE
+
+    return mcp.run(**kwargs)
+
+
+# -----------------------------------------------------------------------------
+# Parsing Setup
+# -----------------------------------------------------------------------------
 
 
 def _prepare_parser():
@@ -67,10 +114,16 @@ def _attach_backend_parser(
     subparser: argparse._SubParsersAction[argparse.ArgumentParser],
 ):
     """Attach the artifact store subparser to the base parser."""
+    try:
+        from mlte.backend.core.config import settings as backend_settings
+    except ImportError:
+        # Optional Backend dependencies are not installed; skip registering subcommand
+        return
+
     parser: argparse.ArgumentParser = subparser.add_parser(
         "backend", help="Run an instance of the MLTE artifact store."
     )
-    parser.set_defaults(func=backend.run)
+    parser.set_defaults(func=_run_backend)
 
     # Additional arguments.
     parser.add_argument(
@@ -115,10 +168,16 @@ def _attach_frontend_parser(
     subparser: argparse._SubParsersAction[argparse.ArgumentParser],
 ):
     """Attach the frontend UI subparser to the base parser."""
+    try:
+        from mlte.frontend.config import settings as frontend_settings
+    except ImportError:
+        # Optional Frontend dependencies are not installed; skip registering subcommand
+        return
+
     parser: argparse.ArgumentParser = subparser.add_parser(
         "ui", help="Run an instance of the MLTE frontend user interface."
     )
-    parser.set_defaults(func=frontend.run_frontend)
+    parser.set_defaults(func=_run_frontend)
 
     # Additional arguments.
     parser.add_argument(
@@ -139,10 +198,16 @@ def _attach_mcp_parser(
     subparser: argparse._SubParsersAction[argparse.ArgumentParser],
 ):
     """Attach the MCP server subparser to the base parser."""
+    try:
+        from mlte.mcp.config import settings as mcp_settings
+    except ImportError:
+        # Optional MCP dependencies are not installed; skip registering subcommand
+        return
+
     parser: argparse.ArgumentParser = subparser.add_parser(
         "mcp", help="Run an instance of the MLTE MCP server."
     )
-    parser.set_defaults(func=mcp.run)
+    parser.set_defaults(func=_run_mcp)
 
     # Additional arguments.
     parser.add_argument(
@@ -161,13 +226,15 @@ def _attach_mcp_parser(
         "--user",
         type=str,
         default=mcp_settings.MCP_API_USER,
-        help=f"The user used by the MCP server to connect to the backend (default: {mcp_settings.MCP_API_USER})",
+        help="The user used by the MCP server to connect to the backend (default: None)",
     )
     parser.add_argument(
         "--password",
         type=str,
-        default=mcp_settings.MCP_API_PASSWORD,
-        help=f"The password used by the MCP server to connect to the backend (default: {mcp_settings.MCP_API_PASSWORD})",
+        default=mcp_settings.MCP_API_PASSWORD.get_secret_value()
+        if mcp_settings.MCP_API_PASSWORD
+        else None,
+        help="The password used by the MCP server to connect to the backend (default: None)",
     )
     parser.add_argument(
         "--backend",
