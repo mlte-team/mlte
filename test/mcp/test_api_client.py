@@ -8,17 +8,18 @@ import pytest
 from pydantic import SecretStr
 
 from mlte.mcp import api_client
+from mlte.mcp.api_client import token_client
 from mlte.mcp.config import settings
 
 
 @pytest.fixture(autouse=True)
 def reset_token_cache():
     """Reset the module-level token cache before and after every test."""
-    api_client._cached_token = None
-    api_client._token_expires_at = 0.0
+    token_client._cached_token = None
+    token_client._token_expires_at = 0.0
     yield
-    api_client._cached_token = None
-    api_client._token_expires_at = 0.0
+    token_client._cached_token = None
+    token_client._token_expires_at = 0.0
 
 
 def _make_mock_token_response(
@@ -55,8 +56,8 @@ def test_get_service_token_fetches_and_caches(
     mock_http.__aexit__.return_value = None
 
     with patch.object(api_client, "AsyncClient", return_value=mock_http):
-        token1 = asyncio.run(api_client._get_service_token())
-        token2 = asyncio.run(api_client._get_service_token())
+        token1 = asyncio.run(api_client.token_client.get_service_token())
+        token2 = asyncio.run(api_client.token_client.get_service_token())
 
     # Check that we get the token both times, but the method was called only once due to caching.
     assert token1 == "fresh-token"
@@ -78,8 +79,8 @@ def test_get_service_token_refreshes_near_expiry(
     monkeypatch.setattr(settings, "MCP_API_USER", "svc_user")
     monkeypatch.setattr(settings, "MCP_API_PASSWORD", SecretStr("svc_pass"))
 
-    api_client._cached_token = "expiring-token"
-    api_client._token_expires_at = time.time() + 10
+    api_client.token_client._cached_token = "expiring-token"
+    api_client.token_client._token_expires_at = time.time() + 10
 
     mock_http = AsyncMock()
     mock_http.post.return_value = _make_mock_token_response(
@@ -89,7 +90,7 @@ def test_get_service_token_refreshes_near_expiry(
     mock_http.__aexit__.return_value = None
 
     with patch.object(api_client, "AsyncClient", return_value=mock_http):
-        token = asyncio.run(api_client._get_service_token())
+        token = asyncio.run(api_client.token_client.get_service_token())
 
     assert token == "renewed-token"
     mock_http.post.assert_awaited_once()
@@ -115,9 +116,9 @@ def test_get_service_token_concurrent_calls_single_fetch(
         with patch.object(api_client, "AsyncClient", return_value=mock_http):
             results = list(
                 await asyncio.gather(
-                    api_client._get_service_token(),
-                    api_client._get_service_token(),
-                    api_client._get_service_token(),
+                    api_client.token_client.get_service_token(),
+                    api_client.token_client.get_service_token(),
+                    api_client.token_client.get_service_token(),
                 )
             )
             assert results == [

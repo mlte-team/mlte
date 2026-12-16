@@ -61,6 +61,8 @@ def test_run_starts_uvicorn_and_returns_success() -> None:
             host="127.0.0.1",
             port=8090,
             backend="http://localhost:8000",
+            user=None,
+            password=None,
         )
 
     assert exit_code == mcp_main.EXIT_SUCCESS

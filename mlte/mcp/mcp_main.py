@@ -1,7 +1,7 @@
 """Standalone FastMCP Web Server proxy for the MLTE Backend.
 
 Runs an independent HTTP/SSE server that captures incoming client auth tokens
-and provides a clean structure for forwarding them to the core MLTE API.
+and provides a structure for forwarding them to the core MLTE API.
 """
 
 import logging
@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastmcp import FastMCP
 
 from mlte.mcp import tools
+from mlte.mcp.api_client import token_client
 from mlte.mcp.config import settings
 
 # Application exit codes
@@ -43,7 +44,9 @@ def create_app() -> FastAPI:
     return app
 
 
-def run(host: str, port: int, backend: str) -> int:
+def run(
+    host: str, port: int, backend: str, user: str | None, password: str | None
+) -> int:
     """
     Run the MCP server.
     :param host: The application host
@@ -54,12 +57,18 @@ def run(host: str, port: int, backend: str) -> int:
     # Setup logging configuration
     logging.basicConfig(level=logging.INFO)
 
+    logging.info(f"Starting FastMCP Web Server at http://{host}:{port}")
+    logging.info(f"Configured target backend MLTE API: {backend}")
+    if user and password:
+        logging.info("Backend credentials loaded")
+
+    # Set the token class.
+    token_client.set_properties(user, password, backend)
+
     # Create the actual app as a FastAPI app, with FastMCP inside.
     mcp_web_app = create_app()
 
     # Run server.
-    logging.info(f"Starting FastMCP Web Server at http://{host}:{port}")
-    logging.info(f"Configured target backend MLTE API: {backend}")
     uvicorn.run(mcp_web_app, host=host, port=port)
     return EXIT_SUCCESS
 
@@ -69,6 +78,10 @@ def main() -> int:
         settings.MCP_HOST,
         int(settings.MCP_PORT),
         settings.BACKEND_URI,
+        settings.MCP_API_USER,
+        settings.MCP_API_PASSWORD.get_secret_value()
+        if settings.MCP_API_PASSWORD
+        else None,
     )
 
 
