@@ -9,9 +9,11 @@ from importlib.metadata import PackageNotFoundError, version
 
 import mlte.backend.main as backend
 import mlte.frontend as frontend
+import mlte.mcp.mcp_main as mcp
 from mlte._private.fixed_json import json
 from mlte.backend.core.config import settings as backend_settings
 from mlte.frontend.config import settings as frontend_settings
+from mlte.mcp.config import settings as mcp_settings
 
 # CLI exit codes
 EXIT_SUCCESS = 0
@@ -52,7 +54,11 @@ def _prepare_parser():
 
     # Attach subparsers
     subparser = base_parser.add_subparsers(help="Subcommands:")
-    for attach_to in [_attach_backend_parser, _attach_frontend_parser]:
+    for attach_to in [
+        _attach_backend_parser,
+        _attach_frontend_parser,
+        _attach_mcp_parser,
+    ]:
         attach_to(subparser)
     return base_parser
 
@@ -129,6 +135,48 @@ def _attach_frontend_parser(
     )
 
 
+def _attach_mcp_parser(
+    subparser: argparse._SubParsersAction[argparse.ArgumentParser],
+):
+    """Attach the MCP server subparser to the base parser."""
+    parser: argparse.ArgumentParser = subparser.add_parser(
+        "mcp", help="Run an instance of the MLTE MCP server."
+    )
+    parser.set_defaults(func=mcp.run)
+
+    # Additional arguments.
+    parser.add_argument(
+        "--host",
+        type=str,
+        default=mcp_settings.MCP_HOST,
+        help=f"The host address to which the MCP server binds (default: {mcp_settings.MCP_HOST})",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(mcp_settings.MCP_PORT),
+        help=f"The port on which the MCP server listens (default: {mcp_settings.MCP_PORT})",
+    )
+    parser.add_argument(
+        "--user",
+        type=str,
+        default=mcp_settings.MCP_API_USER,
+        help=f"The user used by the MCP server to connect to the backend (default: {mcp_settings.MCP_API_USER})",
+    )
+    parser.add_argument(
+        "--password",
+        type=str,
+        default=mcp_settings.MCP_API_PASSWORD,
+        help=f"The password used by the MCP server to connect to the backend (default: {mcp_settings.MCP_API_PASSWORD})",
+    )
+    parser.add_argument(
+        "--backend",
+        type=str,
+        default=mcp_settings.BACKEND_URI,
+        help=f"The URL of the backend to connect to (default: {mcp_settings.BACKEND_URI})",
+    )
+
+
 # -----------------------------------------------------------------------------
 # Entry Point
 # -----------------------------------------------------------------------------
@@ -141,6 +189,7 @@ def run():
 
     try:
         run = args.pop("func")
+        print(args)
         return run(**args)
     except KeyError:
         parser.print_help()
