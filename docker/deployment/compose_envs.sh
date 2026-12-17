@@ -2,6 +2,7 @@
 set -e
 
 # Sets up the proper profiles and env files depending on the store type configured, defaulting to rdbs.
+export STORE_TYPE="${STORE_TYPE:-rdbs}"
 export BACKEND_ENVFILE="${BACKEND_ENVFILE:-.env.backend.$STORE_TYPE}"
 export FRONTEND_ENVFILE="${FRONTEND_ENVFILE:-.env.frontend}"
 export MCP_ENVFILE="${MCP_ENVFILE:-.env.mcp}"
