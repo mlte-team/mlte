@@ -30,8 +30,8 @@ jobs:
       - name: Setup mise tool handling for uv and node.js
         uses: ./.github/actions/setup-mise
 
-      # Build and Backend and Frontend
-      - name: Execute Backend and Frontend Image Build Script
+      # Build and Backend, Frontend and MCP
+      - name: Execute Backend, Frontend and MCP Image Build Script
         run: |
           cd docker && bash build.sh
 
@@ -40,9 +40,11 @@ jobs:
         run: |
           docker tag mlte-backend:latest ghcr.io/${{ github.repository_owner }}/mlte-backend:latest
           docker tag mlte-frontend:latest ghcr.io/${{ github.repository_owner }}/mlte-frontend:latest
+          docker tag mlte-mcp:latest ghcr.io/${{ github.repository_owner }}/mlte-mcp:latest
 
           docker push ghcr.io/${{ github.repository_owner }}/mlte-backend:latest
           docker push ghcr.io/${{ github.repository_owner }}/mlte-frontend:latest
+          docker push ghcr.io/${{ github.repository_owner }}/mlte-mcp:latest
 
       # Build Backend Demo image
       - name: Set up Python ${{ matrix.python-version }}
