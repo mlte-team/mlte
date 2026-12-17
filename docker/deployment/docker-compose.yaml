@@ -37,6 +37,22 @@ services:
       - "${FRONTEND_PORT}:${FRONTEND_PORT}"
     env_file:
       - ${FRONTEND_ENVFILE}
+  mcp:
+    build:
+      context: ../../
+      args:
+        MLTE_COMMAND: mcp
+        UV_VERSION: ${UV_VERSION}
+      dockerfile: ${MCP_DOCKERFILE}
+    image: mlte-mcp
+    container_name: mlte_mcp
+    restart: unless-stopped
+    networks:
+      - mlte-network
+    ports:
+      - "${MCP_PORT}:${MCP_PORT}"
+    env_file:
+      - ${MCP_ENVFILE}
   postgres:
     image: postgres:16.3
     container_name: mlte_postgres

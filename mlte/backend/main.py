@@ -2,12 +2,10 @@
 
 import logging
 import sys
-from typing import Any
 
 import uvicorn
-from pydantic.networks import HttpUrl
 
-import mlte._private.hosts as util
+import mlte._private.origins as origins
 import mlte.backend.core.app_factory as app_factory
 from mlte.backend.core.config import settings
 from mlte.backend.core.state import state
@@ -17,19 +15,6 @@ from mlte.store.unified_store import setup_stores
 # Application exit codes
 EXIT_SUCCESS = 0
 EXIT_FAILURE = 1
-
-# Wildcard for any URL.
-ANY_URL = "*"
-
-
-def _validate_origins(allowed_origins: list[str]) -> list[Any]:
-    """
-    Validate allowed origins.
-    :param allowed_origins: The collection of allowed origins, as strings
-    :raises ValidationError: If validation fails
-    :return: The parsed allowed origins
-    """
-    return [HttpUrl(url) if url != ANY_URL else url for url in allowed_origins]
 
 
 def run(
@@ -53,12 +38,8 @@ def run(
     # TODO(Kyle): use log level from arguments.
     logging.basicConfig(level=logging.INFO)
 
-    # Resolve hosts and validate resolved origins.
-    allowed_origins = util.resolve_hosts(allowed_origins)
-    _ = _validate_origins(allowed_origins)
-    logging.info(f"Allowed origins: {allowed_origins}")
-
     # The global FastAPI application
+    allowed_origins = origins.load_and_validate_origins(allowed_origins)
     app = app_factory.create(allowed_origins)
 
     # Setup all stores.

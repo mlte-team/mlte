@@ -24,3 +24,16 @@ services:
       - FRONTEND_HOST=0.0.0.0
       - FRONTEND_PORT=8000
       - NUXT_PUBLIC_API_PATH=http://localhost:8080/api
+
+  mlte_mcp:
+    image: ${LOCAL_BUILD-ghcr.io/mlte-team/}mlte-mcp:latest
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      - ENVIRONMENT=docker
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=8090
+      - BACKEND_URI=http://mlte_backend:8080
+      - USER=admin
+      - PASSWORD=admin1234
