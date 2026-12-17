@@ -49,7 +49,7 @@ Running the backend can be done with the following command:
 $ mlte backend
 ```
 
-Some common flags used with the backend include the following:
+Some common flags used with the backend include the following. All of them can be overriten using an `.env.backend` file.
 
  - **Store**: The default store will store any object in a non-persistent, in-memory store. This will contain artifacts, users, custom lists, the `local` test catalog store, and the `sample` catalog store. To change the store type, use the `--store-uri` flag. Please see the [Store URIs](#store-uris) section for details about each store type and corresponding URI. To use a relational database to store artifacts, you will need to set up the database engine separately; see the [Using a Relational DB](#using-a-relational-db-engine-backend) section below for details. As an example, to run the backend with a store located in a folder called `store` relative to the folder where you are running mlte, you can run the backend like this:
 
@@ -67,6 +67,8 @@ Some common flags used with the backend include the following:
 
  - **Allowed origins**: In order for the frontend to be able to communicate with the backend, the frontend needs to be allowed as an origin in the backend. This can be done by specifying the `--allowed-origins` flag when starting the backend. When run through the `MLTE` package, the frontend will be hosted at `http://localhost:8080`. This address is configured to be allowed by default, so the flag does not need to be used by default, but if the frontend is hosted on another address then this flag needs to be set with the correct address.
 
+  - **backend_host** and **backend_port**: Only needed if you need to change the default host or port the backend server will be listening at.
+
 ### Frontend
 
 Once the backend is running, you can run the frontend with the following command:
@@ -77,10 +79,31 @@ $ mlte ui
 
 After this, go to the hosted address (defaults to `http://localhost:8000`) to view the `MLTE` UI homepage. You will need to log in to access the functionality in the UI, which you can do by using the default user. You can later use the UI to set up new users as well.
 
+The flags used with the frontend server include the following. All of them can be overriten using an `.env.frontend` file.
+
+ - **frontend_host** and **frontend_port**: Only needed if you need to change the default host or port the MCP server will be listening at.
+
 **NOTE**: you should change the default user's password as soon as you can if you are not on a local setup.
 
 * Default user: admin
 * Default password: admin1234
+
+### MCP Server
+MLTE also provides an optional MCP server that can be used to allow agents to access MLTE's backend more easily. It can be started with the following command:
+
+```bash
+$ mlte mcp
+```
+
+Currently the MCP server allows read-only access to the models, versions, and artifacts, including their contents.
+
+The flags used with the MCP server include the following. All of them can be overriten using an `.env.mcp` file.
+
+- **user** and **password**: The credentials used to access the backend. Any user that can access the frontend can be used here as well. It is recommended to set up a user for the MCP server specifically, giving it permissions only to what is needed. The MCP server will only be able to access the models, versions and artifacts that this user has permissions to access.
+
+ - **backend**: The URL of the backend, since the MCP server has to connect to it. It defaults to localhost and the default backend port, but it can be changed for different deployments.
+
+ - **mcp_host** and **mcp_port**: Only needed if you need to change the default host or port the MCP server will be listening at.
 
 ## Store URIs
 
