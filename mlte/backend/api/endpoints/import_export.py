@@ -67,10 +67,10 @@ def cleanup_file(file_path: str) -> None:
 def export(
     *,
     current_user: AuthorizedUser,
-    models: dict[str, list[str] | ExportWildcard] | ExportWildcard,
-    custom_lists: list[CustomListName] | ExportWildcard,
-    users: list[str] | ExportWildcard,
-    catalogs: list[str] | ExportWildcard,
+    models: dict[str, set[str] | ExportWildcard] | ExportWildcard,
+    custom_lists: set[CustomListName] | ExportWildcard,
+    users: set[str] | ExportWildcard,
+    catalogs: set[str] | ExportWildcard,
     background_tasks: BackgroundTasks,
 ) -> FileResponse:
     """

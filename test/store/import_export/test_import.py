@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 import mlte.store.error as errors
-from mlte.artifact.type import ArtifactType
+from mlte.artifact.model import ArtifactModel
 from mlte.catalog.model import CatalogEntry
 from mlte.custom_list.custom_list_names import CustomListName
 from mlte.custom_list.model import CustomListEntryModel
@@ -11,8 +11,13 @@ from mlte.store.artifact.store_session import ManagedArtifactSession
 from mlte.store.base import StoreType
 from mlte.store.catalog.store_session import ManagedCatalogSession
 from mlte.store.custom_list.store_session import ManagedCustomListSession
+from mlte.store.import_export.constants import (
+    CARDS_KEY,
+    MODELS_KEY,
+    SUITES_KEY,
+    VERSIONS_KEY,
+)
 from mlte.store.import_export.import_store import (
-    _import_artifacts,
     _import_catalogs,
     _import_custom_lists,
     _import_users,
@@ -21,13 +26,19 @@ from mlte.store.import_export.import_store import (
 from mlte.store.unified_store import UnifiedStore
 from mlte.store.user.store_session import ManagedUserSession
 from mlte.user.model import User
-from test.fixture.artifact import ArtifactModelFactory
 from test.store.conftest import create_test_unified_store
 from test.store.import_export.conftest import (
     ALL_EXPORT_DATA,
+    ARTIFACT_EXPORT_DATA,
     CATALOG_EXPORT_DATA,
     CUSTOM_LIST_EXPORT_DATA,
+    EXPORT_CARD_ID,
+    EXPORT_EVIDENCE_ID,
+    EXPORT_MODEL_ID,
+    EXPORT_SUITE_ID,
+    EXPORT_VERSION_ID,
     USER_EXPORT_DATA,
+    write_export_users,
 )
 from test.store.utils import store_types
 
@@ -81,21 +92,54 @@ def test_import_artifacts(
         store_type, tmp_path, patched_setup_stores
     )
 
-    model_id = "model0"
-    version_id = "version0"
-    artifact_id = "myid"
-    artifact_type = ArtifactType.NEGOTIATION_CARD
-    artifact = ArtifactModelFactory.make(artifact_type, artifact_id)
-    import_data = {model_id: {version_id: {artifact_id: artifact.to_json()}}}
+    card = ARTIFACT_EXPORT_DATA[EXPORT_MODEL_ID][CARDS_KEY][EXPORT_CARD_ID]
+    suite = ARTIFACT_EXPORT_DATA[EXPORT_MODEL_ID][SUITES_KEY][EXPORT_SUITE_ID]
+    evidence = ARTIFACT_EXPORT_DATA[EXPORT_MODEL_ID][VERSIONS_KEY][
+        EXPORT_VERSION_ID
+    ][EXPORT_EVIDENCE_ID]
+    import_data = {
+        MODELS_KEY: {
+            EXPORT_MODEL_ID: {
+                VERSIONS_KEY: {
+                    EXPORT_VERSION_ID: {
+                        evidence["header"]["identifier"]: evidence
+                    }
+                },
+                CARDS_KEY: {card["header"]["identifier"]: card},
+                SUITES_KEY: {suite["header"]["identifier"]: suite},
+            }
+        }
+    }
 
-    _import_artifacts(import_data, stores.artifact_store)
+    import_store(
+        import_data,
+        stores.artifact_store,
+        stores.custom_list_store,
+        stores.user_store,
+        stores.catalog_stores,
+    )
 
     with ManagedArtifactSession(
         stores.artifact_store.session()
     ) as artifact_store_session:
-        assert artifact == artifact_store_session.artifact_mapper.read(
-            f"card.{artifact_id}", (model_id, version_id)
+        read_card = artifact_store_session.artifact_mapper.read(
+            card["header"]["identifier"], (EXPORT_MODEL_ID, EXPORT_VERSION_ID)
         )
+        read_card.header.timestamp = -1
+        assert ArtifactModel(**card) == read_card
+
+        read_suite = artifact_store_session.artifact_mapper.read(
+            suite["header"]["identifier"], (EXPORT_MODEL_ID, EXPORT_VERSION_ID)
+        )
+        read_suite.header.timestamp = -1
+        assert ArtifactModel(**suite) == read_suite
+
+        read_evidence = artifact_store_session.artifact_mapper.read(
+            evidence["header"]["identifier"],
+            (EXPORT_MODEL_ID, EXPORT_VERSION_ID),
+        )
+        read_evidence.header.timestamp = -1
+        assert ArtifactModel(**evidence) == read_evidence
 
 
 @pytest.mark.parametrize("store_type", list(store_types()))
@@ -108,19 +152,17 @@ def test_import_custom_lists(
     stores: UnifiedStore = create_test_unified_store(
         store_type, tmp_path, patched_setup_stores
     )
-    list_name = CustomListName(list(CUSTOM_LIST_EXPORT_DATA)[0])
-    entry = CUSTOM_LIST_EXPORT_DATA[list_name.value][0]
-
     _import_custom_lists(CUSTOM_LIST_EXPORT_DATA, stores.custom_list_store)
 
     with ManagedCustomListSession(
         stores.custom_list_store.session()
     ) as custom_list_store_session:
-        assert CustomListEntryModel(
-            **entry
-        ) == custom_list_store_session.custom_list_entry_mapper.read(
-            entry["name"], list_name
-        )
+        mapper = custom_list_store_session.custom_list_entry_mapper
+        for list_name, entries in CUSTOM_LIST_EXPORT_DATA.items():
+            for entry in entries:
+                assert CustomListEntryModel(**entry) == mapper.read(
+                    entry["name"], CustomListName(list_name)
+                )
 
 
 @pytest.mark.parametrize("store_type", list(store_types()))
@@ -136,11 +178,22 @@ def test_import_users(
     username = list(USER_EXPORT_DATA)[0]
     user = USER_EXPORT_DATA[username]
 
-    _import_users(USER_EXPORT_DATA, stores.user_store)
+    _import_users(
+        {
+            username: {
+                **user,
+                "groups": [{"name": "missing-import-group", "permissions": []}],
+            }
+        },
+        stores.user_store,
+    )
 
     with ManagedUserSession(stores.user_store.session()) as user_store_session:
-        # TODO: In the future we should also probably check permissions
-        assert User(**user) == user_store_session.user_mapper.read(username)
+        imported_user = user_store_session.user_mapper.read(username)
+        assert User(**user) == imported_user
+        assert "missing-import-group" not in {
+            group.name for group in imported_user.groups
+        }
 
 
 @pytest.mark.parametrize("store_type", list(store_types()))
@@ -155,6 +208,7 @@ def test_import_catalogs(
     )
     catalog_name = list(CATALOG_EXPORT_DATA)[0]
     entry = CATALOG_EXPORT_DATA[catalog_name][0]
+    write_export_users(stores.user_store)
 
     _import_catalogs(CATALOG_EXPORT_DATA, stores.catalog_stores)
 

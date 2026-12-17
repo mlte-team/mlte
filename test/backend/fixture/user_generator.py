@@ -3,8 +3,16 @@
 from __future__ import annotations
 
 from mlte.store.user.policy import Policy
+from mlte.store.user.store_session import UserStoreSession
 from mlte.user import passwords
-from mlte.user.model import Group, ResourceType, RoleType, UserWithPassword
+from mlte.user.model import (
+    Group,
+    MethodType,
+    Permission,
+    ResourceType,
+    RoleType,
+    UserWithPassword,
+)
 
 TEST_ADMIN_USERNAME = "admin_user"
 TEST_API_USERNAME = "api_user"
@@ -154,3 +162,40 @@ def get_test_users_with_no_write_permissions(
         )
 
     return users
+
+
+def get_test_group() -> Group:
+    """Helper to get a group structure."""
+    group_name = "g1"
+    test_user = Group(name=group_name, permissions=get_default_permissions())
+    return test_user
+
+
+def setup_test_group(user_store: UserStoreSession):
+    """Helper to set up groups."""
+    user_store.group_mapper.create(get_test_group())
+
+
+def get_default_permissions() -> list[Permission]:
+    """Helper to get some of the default permissions."""
+    permissions: list[Permission] = []
+    for resource_type in ResourceType:
+        permissions.append(
+            Permission(resource_type=resource_type, method=MethodType.GET)
+        )
+    return permissions
+
+
+def get_test_permissions() -> list[Permission]:
+    """Helper to get a group structure."""
+    p1 = Permission(
+        resource_type=ResourceType.MODEL,
+        resource_id="mod1",
+        method=MethodType.GET,
+    )
+    p2 = Permission(
+        resource_type=ResourceType.MODEL,
+        resource_id="mod1",
+        method=MethodType.POST,
+    )
+    return [p1, p2]
