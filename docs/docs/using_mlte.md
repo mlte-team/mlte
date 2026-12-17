@@ -29,10 +29,10 @@ or
 $ conda install mlte
 ```
 
-To use the web UI (frontend/backend functionality), the `frontend` and `backend` optional dependencies are needed (`backend` can also be installed without the `frontend` to provide a web API to be consumed by other clients); to use relational database storage, the `rdbs` optional dependencies are needed; and to use the GPU measurements, the `gpu` optional dependencies are needed. To install all optional dependencies:
+To use the web UI (frontend/backend functionality), the `frontend` and `backend` optional dependencies are needed (`backend` can also be installed without the `frontend` to provide a web API to be consumed by other clients); to use relational database storage, the `rdbs` optional dependencies are needed; to use the GPU measurements, the `gpu` optional dependencies are needed; and to need the optional MCP server the `mcp` dependencies are needed.. To install all optional dependencies:
 
 ```bash
-$ pip install "mlte[frontend,backend,rdbs,gpu]"
+$ pip install "mlte[frontend,backend,mcp,rdbs,gpu]"
 ```
 
 If you are new to Python and haven't installed it, we recommend starting with <a href="https://www.python.org/about/gettingstarted/" target="_blank">Python for Beginners</a>.

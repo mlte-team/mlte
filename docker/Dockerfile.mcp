@@ -1,0 +1,10 @@
+# Image definition for MLTE MCP container.
+
+FROM mlte-python
+
+# Install MLTE.
+WORKDIR /mnt/app/
+RUN uv sync --all-extras --no-cache
+
+# Set the MLTE mcp server as the entry point.
+ENTRYPOINT ["uv", "run", "mlte", "mcp"]
