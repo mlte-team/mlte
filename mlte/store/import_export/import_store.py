@@ -45,39 +45,31 @@ def import_store(
     :param force: Flag to overwrite data currently in the stores.
     """
 
+    model_data = import_data.get(MODELS_KEY) or {}
     custom_list_data = import_data.get(CUSTOM_LISTS_KEY) or {}
     user_data = import_data.get(USERS_KEY) or {}
+    catalog_data = import_data.get(CATALOG_KEY) or {}
     if not force:
-        _store_check(import_data, artifact_store, user_store, catalog_stores)
+        if model_data:
+            _artifact_check(model_data, artifact_store)
+        if user_data:
+            _users_check(user_data, user_store)
+        if catalog_data:
+            _catalogs_check(catalog_data, catalog_stores)
 
     if custom_list_data:
-        _custom_list_check(custom_list_data, custom_list_store, force)
+        _custom_list_check(custom_list_data, custom_list_store)
 
-    if custom_list_data:
-        _import_custom_lists(custom_list_data, custom_list_store, force)
-    if MODELS_KEY in import_data and import_data[MODELS_KEY] is not None:
-        _import_artifacts(
-            import_data[MODELS_KEY], artifact_store, user_store, force
-        )
+    if model_data:
+        _import_models(model_data, artifact_store, user_store)
     if user_data:
         _import_users(user_data, user_store, force)
-    if CATALOG_KEY in import_data and import_data[CATALOG_KEY] is not None:
-        _import_catalogs(import_data[CATALOG_KEY], catalog_stores, force)
-
-
-def _store_check(
-    import_data: dict[str, Any],
-    artifact_store: ArtifactStore,
-    user_store: UserStore,
-    catalog_stores: CatalogStoreGroup,
-) -> None:
-    """Check for model and catalog conflicts before importing."""
-    if import_data.get(MODELS_KEY):
-        _artifact_check(import_data[MODELS_KEY], artifact_store)
-    if USERS_KEY in import_data:
-        _users_check(import_data[USERS_KEY], user_store)
-    if import_data.get(CATALOG_KEY):
-        _catalogs_check(import_data[CATALOG_KEY], catalog_stores)
+    if custom_list_data:
+        _import_custom_lists(custom_list_data, custom_list_store, force)
+    if model_data:
+        _import_artifacts(model_data, artifact_store, force)
+    if catalog_data:
+        _import_catalogs(catalog_data, catalog_stores, force)
 
 
 def _artifact_check(
@@ -97,7 +89,6 @@ def _artifact_check(
 def _custom_list_check(
     custom_list_data: dict[str, Any],
     custom_list_store: CustomListStore,
-    force: bool,
 ) -> None:
     """Check custom list conflicts and parent references before writing."""
     with ManagedCustomListSession(custom_list_store.session()) as session:
@@ -158,41 +149,49 @@ def _catalogs_check(
                     )
 
 
+def _import_models(
+    model_data: dict[str, Any],
+    artifact_store: ArtifactStore,
+    user_store: UserStore,
+) -> None:
+    """Create missing models and their policies before importing users."""
+    with ManagedArtifactSession(artifact_store.session()) as artifact_session:
+        model_mapper = artifact_session.model_mapper
+        existing_models = set(model_mapper.list_all())
+
+        for model_id in model_data:
+            if model_id in existing_models:
+                continue
+
+            model_mapper.create(Model(identifier=model_id))
+
+            # Manually create the model policy for the created model as it doesn't happen through
+            # the mapper. It is created with admin to avoid any permission issues, and the creator
+            # of the policy should be inconsequential.
+            with ManagedUserSession(user_store.session()) as user_session:
+                admin_user = user_session.user_mapper.read("admin")
+                _ = model_policy.create_model_policy(
+                    model_id, admin_user, user_session.policy_store
+                )
+
+
 def _import_artifacts(
     artifact_data: dict[str, Any],
     artifact_store: ArtifactStore,
-    user_store: UserStore,
     force: bool = False,
 ) -> None:
     """Import artifact data into store."""
     with ManagedArtifactSession(
         artifact_store.session()
     ) as artifact_store_session:
-        model_id_list = artifact_store_session.model_mapper.list_all()
         artifact_mapper = artifact_store_session.artifact_mapper
         version_mapper = artifact_store_session.version_mapper
 
         for model_id, model_data in artifact_data.items():
-            if model_id not in model_id_list:
-                artifact_store_session.model_mapper.create(
-                    Model(identifier=model_id)
-                )
-
-                # Manually create the model policy for the created model as it doesn't happen through
-                # the mapper. It is created with admin to avoid any permission issues, and the creator
-                # of the policy should be inconsequential.
-                with ManagedUserSession(
-                    user_store.session()
-                ) as user_store_session:
-                    admin_user = user_store_session.user_mapper.read("admin")
-
-                    _ = model_policy.create_model_policy(
-                        model_id, admin_user, user_store_session.policy_store
-                    )
-
             existing_versions = set(version_mapper.list_all(model_id))
+            import_versions = model_data[VERSIONS_KEY]
 
-            for version_id, artifacts in model_data[VERSIONS_KEY].items():
+            for version_id, artifacts in import_versions.items():
                 if version_id not in existing_versions:
                     version_mapper.create(
                         Version(identifier=version_id), model_id
@@ -216,13 +215,17 @@ def _import_artifacts(
 
             # Cards and suites live at the mode level, not the version level so they must be imported separately
             # A version is still required to import them, so create a scope then import them
-            version_id = list(model_data[VERSIONS_KEY].keys())[0]
-            scope = (model_id, version_id)
             for key in (CARDS_KEY, SUITES_KEY):
                 artifacts = model_data.get(key, {})
                 if not artifacts:
                     continue
 
+                if not import_versions:
+                    raise errors.ErrorNotFound(
+                        f"Model {model_id} needs a version to import cards or suites."
+                    )
+
+                scope = (model_id, next(iter(import_versions)))
                 for artifact_id, artifact in model_data[key].items():
                     artifact = ArtifactModel(**artifact)
                     if artifact_id not in artifact_mapper.list_all(scope):
